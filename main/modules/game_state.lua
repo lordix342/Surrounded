@@ -3,6 +3,7 @@ local upgrades_data = require("main.modules.upgrades_data")
 local heroes_data = require("main.modules.heroes_data")
 local meta_progression = require("main.modules.meta_progression")
 local evolutions_data = require("main.modules.evolutions_data")
+local biomes_data = require("main.modules.biomes_data")
 
 local M = {}
 
@@ -85,6 +86,15 @@ M.banked_run_kills = 0
 M.victory = false
 M.endless_mode = false
 M.final_boss_defeated = false
+M.stage_clear_showing = false
+M.current_biome_id = "crypt"
+M.current_biome_index = 1
+M.biome_gold_mult = 1.0
+M.biome_chest_chance_bonus = 0.0
+M.biome_claimed_gold = 0
+M.hero_slow_timer = 0
+M.hero_slow_factor = 1.0
+M.hero_invuln_timer = 0
 M.meta_damage_bonus = 0
 M.meta_magnet_bonus = 0
 M.meta_chest_chance_bonus = 0
@@ -242,8 +252,37 @@ function M.get_active_bosses_list()
 	return list
 end
 
+function M.set_biome(biome_id)
+	local b = biomes_data.get(biome_id)
+	M.current_biome_id = b.id
+	M.current_biome_index = b.index or 1
+	M.biome_gold_mult = b.gold_mult or 1.0
+	M.biome_chest_chance_bonus = b.chest_chance_bonus or 0.0
+	return b
+end
+
+function M.refresh_meta_bonuses()
+	local h = heroes_data.get(M.selected_hero_id)
+	local meta = meta_progression.get_bonuses()
+	local old_max = M.max_health or h.max_hp
+
+	M.hero_base_max_hp = h.max_hp + meta.max_hp
+	M.hero_base_speed = h.move_speed + meta.speed
+	M.hero_max_speed = h.max_move_speed + meta.speed
+	M.hero_weapon_damage_bonus = h.weapon_damage_bonus + meta.damage
+	M.meta_damage_bonus = meta.damage
+	M.meta_magnet_bonus = meta.magnet
+	M.meta_chest_chance_bonus = meta.chest_chance_bonus
+	M.meta_gold_mult = meta.gold_mult
+	M.apply_skill_effects()
+
+	if M.max_health > old_max then
+		M.health = math.min(M.max_health, (M.health or old_max) + (M.max_health - old_max))
+	end
+end
+
 function M.is_running()
-	return (not M.selecting_hero) and (not M.paused) and (not M.dead)
+	return (not M.selecting_hero) and (not M.paused) and (not M.dead) and (not M.stage_clear_showing)
 end
 
 function M.set_paused(paused)
@@ -501,6 +540,15 @@ function M.reset()
 	M.victory = false
 	M.endless_mode = false
 	M.final_boss_defeated = false
+	M.stage_clear_showing = false
+	M.current_biome_id = "crypt"
+	M.current_biome_index = 1
+	M.biome_gold_mult = 1.0
+	M.biome_chest_chance_bonus = 0.0
+	M.biome_claimed_gold = 0
+	M.hero_slow_timer = 0
+	M.hero_slow_factor = 1.0
+	M.hero_invuln_timer = 0
 	M.evolutions = {}
 	M.apply_hero(heroes_data.DEFAULT_HERO)
 end

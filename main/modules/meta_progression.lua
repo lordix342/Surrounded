@@ -57,6 +57,7 @@ local data = {
 	total_kills = 0,
 	victories = 0,
 	muted = false,
+	cleared_biomes = {},
 	upgrades = {
 		hp = 0,
 		damage = 0,
@@ -93,6 +94,14 @@ local function ensure_loaded()
 		data.total_kills = math.floor(sanitize_number(saved.total_kills, 0))
 		data.victories = math.floor(sanitize_number(saved.victories, 0))
 		data.muted = saved.muted == true
+		if type(saved.cleared_biomes) == "table" then
+			data.cleared_biomes = {}
+			for k, v in pairs(saved.cleared_biomes) do
+				if v == true then
+					data.cleared_biomes[k] = true
+				end
+			end
+		end
 
 		if type(saved.upgrades) == "table" then
 			for _, id in ipairs(M.UPGRADE_ORDER) do
@@ -177,6 +186,43 @@ function M.get_bonuses()
 		magnet = mag_lvl * 20,
 		chest_chance_bonus = luck_lvl * 0.02,
 		gold_mult = 1.0 + luck_lvl * 0.15,
+	}
+end
+
+function M.is_biome_cleared(biome_id)
+	ensure_loaded()
+	return data.cleared_biomes and data.cleared_biomes[biome_id] == true
+end
+
+function M.get_cleared_biomes_count()
+	ensure_loaded()
+	local n = 0
+	for _, v in pairs(data.cleared_biomes or {}) do
+		if v then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+function M.claim_biome_reward(biome_id, clear_reward, first_clear_bonus)
+	ensure_loaded()
+	if not data.cleared_biomes then
+		data.cleared_biomes = {}
+	end
+	local is_first = not data.cleared_biomes[biome_id]
+	if is_first then
+		data.cleared_biomes[biome_id] = true
+	end
+	local total = math.floor(clear_reward or 0) + (is_first and math.floor(first_clear_bonus or 0) or 0)
+	data.gold = (data.gold or 0) + total
+	M.save()
+	return {
+		is_first_clear = is_first,
+		reward_gold = total,
+		first_bonus = is_first and math.floor(first_clear_bonus or 0) or 0,
+		base_reward = math.floor(clear_reward or 0),
+		total_gold = data.gold,
 	}
 end
 

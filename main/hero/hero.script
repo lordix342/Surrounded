@@ -252,7 +252,19 @@ function update(self, dt)
 		self.shake_offset = nil
 	end
 
+	-- Tick invulnerability and frost-storm hero slow timers
+	if (game_state.hero_invuln_timer or 0) > 0 then
+		game_state.hero_invuln_timer = math.max(0, game_state.hero_invuln_timer - dt)
+	end
+	if (game_state.hero_slow_timer or 0) > 0 then
+		game_state.hero_slow_timer = math.max(0, game_state.hero_slow_timer - dt)
+		if game_state.hero_slow_timer <= 0 then
+			game_state.hero_slow_factor = 1.0
+		end
+	end
+
 	-- Movement: Keyboard (WASD / Arrows) has top priority, then touch / mouse pointer
+	local hero_slow_mult = ((game_state.hero_slow_timer or 0) > 0) and (game_state.hero_slow_factor or 0.72) or 1.0
 	local kx = (self.key_right and 1 or 0) - (self.key_left and 1 or 0)
 	local ky = (self.key_up and 1 or 0) - (self.key_down and 1 or 0)
 	if kx ~= 0 or ky ~= 0 then
@@ -266,7 +278,7 @@ function update(self, dt)
 			elseif direction.x > 0.05 then
 				sprite.set_hflip("#sprite", false)
 			end
-			local raw_speed = (self.move_speed or MOVE_SPEED) * (game_state.swift_speed_mult or 1.0)
+			local raw_speed = (self.move_speed or MOVE_SPEED) * (game_state.swift_speed_mult or 1.0) * hero_slow_mult
 			local hero_speed = math.min(game_state.hero_max_speed or MAX_HERO_SPEED, raw_speed)
 			local step = hero_speed * dt
 			local current = go.get_position()
@@ -292,7 +304,7 @@ function update(self, dt)
 				elseif direction.x > 0.05 then
 					sprite.set_hflip("#sprite", false)
 				end
-				local raw_speed = (self.move_speed or MOVE_SPEED) * (game_state.swift_speed_mult or 1.0)
+				local raw_speed = (self.move_speed or MOVE_SPEED) * (game_state.swift_speed_mult or 1.0) * hero_slow_mult
 				local hero_speed = math.min(game_state.hero_max_speed or MAX_HERO_SPEED, raw_speed)
 				local step = hero_speed * dt
 				if step > distance then
@@ -766,7 +778,7 @@ function on_message(self, message_id, message)
 	end
 
 	if message_id == hash("enemy_hit") then
-		if not game_state.is_running() then
+		if not game_state.is_running() or (game_state.hero_invuln_timer or 0) > 0 then
 			return
 		end
 		game_state.set_health(game_state.health - (message.damage or 1), game_state.max_health)
@@ -794,6 +806,32 @@ function on_message(self, message_id, message)
 			sound_manager.stop_music()
 			msg.post("/gui#gui", "player_died")
 		end
+		return
+	end
+
+	if message_id == hash("biome_entered") then
+		self.has_target = false
+		self.pointer_down = false
+		self.move_speed = math.max(self.move_speed or MOVE_SPEED, game_state.hero_base_speed or MOVE_SPEED)
+		local pos = message.position or vmath.vector3(0, 0, 0.1)
+		go.set_position(vmath.vector3(pos.x, pos.y, 0.1))
+		local heal = math.floor(game_state.max_health * 0.30)
+		game_state.set_health(game_state.health + heal, game_state.max_health)
+		game_state.hero_invuln_timer = 1.8
+		game_state.hero_slow_timer = 0
+		game_state.hero_slow_factor = 1.0
+		notify_health()
+		msg.post("/controller", "spawn_lightning_fx", {
+			kind = "ring",
+			position = vmath.vector3(pos.x, pos.y, 0.1),
+			r = 0.6, g = 1.8, b = 1.2,
+			scale_mult = 2.4,
+		})
+		return
+	end
+
+	if message_id == hash("add_meta_speed") then
+		self.move_speed = (self.move_speed or MOVE_SPEED) + (message.delta or 0)
 		return
 	end
 

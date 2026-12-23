@@ -186,7 +186,7 @@
 
 ## 🚀 На черзі (Next Up)
 
-- [ ] **Кілька арен / біомів** (підземелля, пустельні руїни, крижана печера).
+- [x] **Кілька арен / біомів** (підземелля, пустельні руїни, крижана цитадель) — реалізовано!
 
 ---
 
@@ -252,4 +252,11 @@
       - Фаза 2 (`< 50% HP` — `ENRAGED!`): `+18%` швидкості, червоне світіння, спіральний залп із 8 снарядів (кожні `3.2с`) + приклик кажанів/голема/лучника.
     - Після перемоги: **`+150 G`** бонус (масштабується `Golden Charm`), 5 золотих монет, збереження `victories` у `meta_progression.lua`, модальне вікно **`VICTORY!`** з вибором **`ENDLESS`**, **`SHOP`** і **`NEW RUN`**.
     - У `Endless Mode` активуються циклічні посилені міні-боси кожні `50с`, а при подальшій смерті дозберігається дельта золота, кілів і рекордів (`commit_endless_progress`).
+  - [x] **3 Безшовні біоми, Вівтарі, Погодні небезпеки та фікс дропу**:
+    - Перефарбовано 2 унікальні тайлсети (`tilemap_desert.png`, `tilemap_frost.png`) зі збереженням ID тайлів і колізій (`desert_tile_source.tilesource`, `frost_tile_source.tilesource`, `desert_arena.tilemap`, `frost_arena.tilemap`). Збільшено `max_tile_count` у `game.project` до `120000`.
+    - Створено `main/modules/biomes_data.lua`: `DARK CRYPT` (1/3), `SCORCHED RUINS` (2/3, `INFERNO WARLORD` з 6-снарядним залпом + `lava_geyser`), `FROZEN CITADEL` (3/3, `OVERLORD MALAKOR` + `frost_storm`). По `3 хв` (`180с`) на біом, множники золота (`1.0 / 1.35 / 1.65`) та бонус шансу скринь.
+    - Додано атмосферні частинки (`ambient_particle.go/.script`), інтерактивні вівтарі (`shrine.go/.script`, `shrine_altar.png`, `shrine.wav`: `+50% HP`, `+75 XP` або `TREASURE`), та небезпеки арени (`hazard.go/.script`, `fx_hazard_circle.png`).
+    - Додано модальне вікно `biome_clear_root` (`STAGE CLEARED!`) із миттєвим збереженням нагород + `[FIRST CLEAR!]`, відкриттям `SHOP` між біомами (живе оновлення бонусів через `refresh_meta_bonuses()`), кнопкою `NEXT BIOME`, індикатором `biome_label` у HUD та `BIOMES: X/3` на екрані вибору героя.
+    - Виправлено виліт ворогів у стіни від knockback (`enemy.script`: перевірка `is_walkable_world` + ковзання по X/Y) і гарантовано безпечний дроп XP/монет/скринь (`pathfinding.get_nearest_walkable_world`).
+    - Виправлено порядок оголошення `show_boss_banner` у `game.gui_script` (раніше викликався до `local function` в `enter_endless_mode`).
 *Останнє оновлення: 23.12.2026*

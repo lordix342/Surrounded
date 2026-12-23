@@ -1,5 +1,7 @@
 local game_state = require("main.modules.game_state")
 local heroes_data = require("main.modules.heroes_data")
+local biomes_data = require("main.modules.biomes_data")
+local meta_progression = require("main.modules.meta_progression")
 local pathfinding = require("main.modules.pathfinding")
 local sound_manager = require("main.modules.sound_manager")
 
@@ -9,13 +11,16 @@ local ENEMY_DAMAGE_BY_LEVEL = { 5, 7, 9, 11, 14, 17, 21, 25, 30 }
 
 local BASE_SPAWN_INTERVAL = 1.8
 local CHEST_DROP_CHANCE = 0.10
+local BOSS_WARN_LEAD_TIME = 3.5
+local BIOME_BOSS_WARN_LEAD = 5.0
+local SHRINE_INTERVAL = 42.0
 
 local function is_finite_number(value)
 	return value == value and value > -10000 and value < 10000
 end
 
 local function is_finite_vector3(v)
-	return is_finite_number(v.x) and is_finite_number(v.y) and is_finite_number(v.z)
+	return v and is_finite_number(v.x) and is_finite_number(v.y) and is_finite_number(v.z)
 end
 
 local function pick_enemy_level(elapsed_time)
@@ -24,6 +29,53 @@ local function pick_enemy_level(elapsed_time)
 		level = 9
 	end
 	return level
+end
+
+local function boss_display_name(boss_hash)
+	if boss_hash == hash("boss_hound") then
+		return heroes_data.BOSS_INFO.boss_hound.name
+	elseif boss_hash == hash("boss_necromancer") then
+		return heroes_data.BOSS_INFO.boss_necromancer.name
+	elseif boss_hash == hash("boss_death_knight") then
+		return heroes_data.BOSS_INFO.boss_death_knight.name
+	elseif boss_hash == hash("boss_final") then
+		return heroes_data.BOSS_INFO.boss_final.name
+	end
+	return "MINI-BOSS"
+end
+
+local function apply_biome_arena(self, biome_id)
+	local biome = game_state.set_biome(biome_id)
+	self.current_biome = biome
+	self.stage_time = 0
+	self.biome_boss_warned = false
+	self.biome_boss_spawned = false
+	self.spawned_mid_bosses = {}
+	self.warned_mid_bosses = {}
+	self.hazard_timer = (biome.hazard and biome.hazard.interval) or 5.5
+	self.shrine_timer = 18.0 -- first shrine arrives early so players notice it!
+	self.particle_timer = 0.05
+
+	-- Enable only the active biome arena GO (disables inactive tilemap renderers + static walls)
+	for _, bid in ipairs(biomes_data.ORDER) do
+		local b = biomes_data.BY_ID[bid]
+		if b.id == biome.id then
+			msg.post(b.arena_go, "enable")
+		else
+			msg.post(b.arena_go, "disable")
+		end
+	end
+
+	local cc = biome.clear_color or { 0.08, 0.06, 0.11, 1.0 }
+	msg.post("@render:", "clear_color", { color = vmath.vector4(cc[1], cc[2], cc[3], cc[4]) })
+	pathfinding.rebuild(msg.url(biome.tilemap_url))
+
+	local stage_num = biome.index or 1
+	msg.post("/gui#gui", "update_biome", {
+		index = stage_num,
+		total = #biomes_data.ORDER,
+		name = biome.name,
+	})
 end
 
 function init(self)
@@ -43,84 +95,86 @@ function init(self)
 	}
 	self.spawn_timer = 0.5
 	self.elapsed_time = 0
+	self.stage_time = 0
 	self.enemy_kills = 0
 	self.active_enemy_count = 0
 	self.is_refilling = false
-	self.spawned_wave_bosses = {}
-	self.warned_wave_bosses = {}
-	self.final_boss_warned = false
-	self.final_boss_spawned = false
+	self.active_shrine_id = nil
+	self.active_hazards = {}
 	self.recurring_boss_warned = false
 	self.recurring_boss_timer = 45
 	math.randomseed(os.time())
-	pathfinding.init(msg.url("/arena#game_arena"))
+
+	apply_biome_arena(self, "crypt")
 	sound_manager.play_music()
-	print("Game controller ready with 5 spawn factories")
+	print("Game controller ready with 3 Biomes, Shrines, Hazards, and 5 spawn factories")
 end
 
-local function pick_enemy_type(elapsed_time)
-	local r = math.random()
-	if elapsed_time < 20 then
-		if r < 0.35 then
-			return hash("normal")
-		elseif r < 0.53 then
-			return hash("slime")
-		elseif r < 0.68 then
-			return hash("bat")
-		elseif r < 0.80 then
-			return hash("skeleton")
-		elseif r < 0.90 then
-			return hash("eye")
-		else
-			return hash("zombie")
-		end
+local function pick_enemy_type(self)
+	local biome = self.current_biome or biomes_data.BY_ID.crypt
+	local weights = biome.enemies
+	-- Keep first 20s of Biome 1 archer-free
+	if biome.id == "crypt" and self.elapsed_time < 20 then
+		local r = math.random()
+		if r < 0.35 then return hash("normal")
+		elseif r < 0.55 then return hash("slime")
+		elseif r < 0.72 then return hash("bat")
+		elseif r < 0.85 then return hash("skeleton")
+		else return hash("eye") end
 	end
 
-	if r < 0.25 then
-		-- Classic enemies enemy_1 through enemy_9 based on level progression
-		return hash("normal")
-	elseif r < 0.37 then
-		return hash("slime")
-	elseif r < 0.51 then
-		return hash("bat")
-	elseif r < 0.62 then
-		return hash("skeleton")
-	elseif r < 0.72 then
-		return hash("eye")
-	elseif r < 0.81 then
-		return hash("zombie")
-	elseif r < 0.90 then
-		return hash("golem")
-	else
-		return hash("archer")
+	local r = math.random()
+	local acc = 0
+	local order = { "normal", "slime", "bat", "skeleton", "eye", "zombie", "golem", "archer" }
+	for _, etype in ipairs(order) do
+		acc = acc + (weights[etype] or 0)
+		if r <= acc then
+			return hash(etype)
+		end
 	end
+	return hash("normal")
 end
 
 local function get_max_enemies(elapsed_time)
-	-- Starts at 16, smoothly increases up to 32 active horde enemies
-	return math.min(32, 16 + math.floor(elapsed_time / 16))
+	return math.min(34, 16 + math.floor(elapsed_time / 15))
 end
 
-local function spawn_boss(self, boss_type, hp_val, speed_val, dmg_val)
+local function find_safe_spawn_near(center, min_r, max_r)
+	for _ = 1, 14 do
+		local ang = math.random() * math.pi * 2
+		local r = min_r + math.random() * (max_r - min_r)
+		local cand = vmath.vector3(center.x + math.cos(ang) * r, center.y + math.sin(ang) * r, 0.05)
+		if is_finite_vector3(cand) and pathfinding.is_walkable_world(cand) then
+			return cand
+		end
+	end
+	return pathfinding.get_nearest_walkable_world(center)
+end
+
+local function spawn_boss(self, boss_type_str, hp_val, speed_val, dmg_val, is_biome_boss, has_volley, boss_label_id)
 	local factory_index = math.random(1, #self.factory_components)
-	local spawn_pos = go.get_world_position(self.factory_roots[factory_index])
-	if not is_finite_vector3(spawn_pos) then
+	local raw_pos = go.get_world_position(self.factory_roots[factory_index])
+	if not is_finite_vector3(raw_pos) then
 		return
 	end
+	local spawn_pos = pathfinding.get_nearest_walkable_world(raw_pos)
 	spawn_pos.z = 0.06
 
+	local bhash = type(boss_type_str) == "string" and hash(boss_type_str) or boss_type_str
 	local props = {
-		enemy_type = boss_type,
+		enemy_type = bhash,
 		enemy_level = 9,
 		max_hp = hp_val,
 		move_speed = speed_val,
 		contact_damage = dmg_val,
+		is_biome_boss = is_biome_boss and true or false,
+		has_volley = has_volley and true or false,
+		boss_label_id = boss_label_id or 0,
 	}
 
 	local boss_id = factory.create(self.factory_components[factory_index], spawn_pos, nil, props)
 	if boss_id then
 		self.active_enemy_count = self.active_enemy_count + 1
-		print(">>> MINI-BOSS SPAWNED: " .. tostring(boss_type) .. " (hp " .. hp_val .. ")")
 	end
 end
 
@@ -131,24 +185,36 @@ local function spawn_enemy(self)
 	end
 
 	local factory_index = math.random(1, #self.factory_components)
-	local spawn_pos = go.get_world_position(self.factory_roots[factory_index])
-	if not is_finite_vector3(spawn_pos) then
+	local raw_pos = go.get_world_position(self.factory_roots[factory_index])
+	if not is_finite_vector3(raw_pos) then
 		return
 	end
+	local spawn_pos = pathfinding.get_nearest_walkable_world(raw_pos)
 	spawn_pos.z = 0.05
 
 	local level = pick_enemy_level(self.elapsed_time)
-	local enemy_type = pick_enemy_type(self.elapsed_time)
+	local enemy_type = pick_enemy_type(self)
 	local hp = ENEMY_HP_BY_LEVEL[level]
 	local speed = ENEMY_SPEED_BY_LEVEL[level]
 	local damage = ENEMY_DAMAGE_BY_LEVEL[level]
 
-	-- Continuous overtime scaling (gentler progression starting after 100s)
+	-- Biome scaling boost + gentle overtime scaling
+	local biome_idx = (self.current_biome and self.current_biome.index) or 1
+	if biome_idx == 2 then
+		hp = math.floor(hp * 1.25)
+		damage = math.floor(damage * 1.15)
+		speed = math.floor(speed * 1.06)
+	elseif biome_idx == 3 then
+		hp = math.floor(hp * 1.55)
+		damage = math.floor(damage * 1.30)
+		speed = math.floor(speed * 1.12)
+	end
+
 	if self.elapsed_time > 100 then
 		local overtime = self.elapsed_time - 100
-		local hp_scale = 1.0 + (overtime / 75.0) * 0.35
-		local dmg_scale = 1.0 + (overtime / 90.0) * 0.25
-		local spd_scale = 1.0 + math.min(0.20, (overtime / 150.0) * 0.15)
+		local hp_scale = 1.0 + (overtime / 95.0) * 0.30
+		local dmg_scale = 1.0 + (overtime / 110.0) * 0.22
+		local spd_scale = 1.0 + math.min(0.18, (overtime / 180.0) * 0.12)
 		hp = math.floor(hp * hp_scale)
 		damage = math.floor(damage * dmg_scale)
 		speed = math.floor(speed * spd_scale)
@@ -181,7 +247,7 @@ local function spawn_enemy(self)
 	end
 
 	local spawn_count = (enemy_type == hash("bat")) and math.min(math.random(2, 3), max_enemies - self.active_enemy_count) or 1
-	for i = 1, spawn_count do
+	for _ = 1, spawn_count do
 		local pos = vmath.vector3(spawn_pos.x, spawn_pos.y, spawn_pos.z)
 		if spawn_count > 1 then
 			local cand = vmath.vector3(
@@ -207,31 +273,20 @@ local function spawn_enemy(self)
 	end
 end
 
-local BOSS_WARN_LEAD_TIME = 3.5
-
-local function boss_display_name(boss_hash)
-	if boss_hash == hash("boss_hound") then
-		return heroes_data.BOSS_INFO.boss_hound.name
-	elseif boss_hash == hash("boss_necromancer") then
-		return heroes_data.BOSS_INFO.boss_necromancer.name
-	elseif boss_hash == hash("boss_death_knight") then
-		return heroes_data.BOSS_INFO.boss_death_knight.name
-	elseif boss_hash == hash("boss_final") then
-		return heroes_data.BOSS_INFO.boss_final.name
+local function clear_arena_entities(self)
+	game_state.for_each_enemy(function(enemy_id)
+		pcall(msg.post, enemy_id, "despawn_biome_clear")
+	end)
+	if self.active_shrine_id then
+		pcall(msg.post, self.active_shrine_id, "despawn_biome_clear")
+		self.active_shrine_id = nil
 	end
-	return "MINI-BOSS"
+	for _, hid in ipairs(self.active_hazards or {}) do
+		pcall(msg.post, hid, "despawn_biome_clear")
+	end
+	self.active_hazards = {}
+	self.active_enemy_count = 0
 end
-
-local FINAL_BOSS_TIME = 360 -- 6:00
-local FINAL_BOSS_WARN_LEAD = 5.0
-
--- Wave definitions with mid-wave mini-boss encounters
-local WAVES = {
-	{ id = "w1_boss", time = 40,  boss = hash("boss_hound"),        hp = 110, spd = 62, dmg = 12 },
-	{ id = "w2_boss", time = 120, boss = hash("boss_necromancer"),  hp = 240, spd = 55, dmg = 16 },
-	{ id = "w3_boss", time = 195, boss = hash("boss_death_knight"), hp = 420, spd = 50, dmg = 20 },
-	{ id = "w4_boss", time = 275, boss = hash("boss_hound"),        hp = 380, spd = 60, dmg = 22, dual = hash("boss_necromancer") },
-}
 
 function update(self, dt)
 	if not game_state.is_running() then
@@ -240,72 +295,134 @@ function update(self, dt)
 
 	pathfinding.begin_frame()
 	self.elapsed_time = self.elapsed_time + dt
+	self.stage_time = self.stage_time + dt
 	self.spawn_timer = self.spawn_timer - dt
 
-	-- Check structured mid-wave mini-boss warnings & spawns
-	for _, w in ipairs(WAVES) do
-		if self.elapsed_time >= (w.time - BOSS_WARN_LEAD_TIME) and not self.warned_wave_bosses[w.id] then
-			self.warned_wave_bosses[w.id] = true
-			local label = boss_display_name(w.boss)
-			if w.dual then
-				label = label .. " & " .. boss_display_name(w.dual)
+	local biome = self.current_biome or biomes_data.BY_ID.crypt
+	local ok_h, hero_pos = pcall(go.get_position, msg.url("/hero_ob"))
+
+	-- 1. Atmospheric ambient biome particles
+	if ok_h and hero_pos and biome.particle then
+		self.particle_timer = (self.particle_timer or 0.2) - dt
+		if self.particle_timer <= 0 then
+			local pc = biome.particle
+			self.particle_timer = pc.interval or 0.22
+			local px = hero_pos.x + (math.random() - 0.5) * 920
+			local py = hero_pos.y + (math.random() - 0.5) * 600
+			factory.create("#particle_factory", vmath.vector3(px, py, 0.55), nil, {
+				vx = pc.vx or 10,
+				vy = pc.vy or -18,
+				tint_r = pc.r or 0.9,
+				tint_g = pc.g or 0.9,
+				tint_b = pc.b or 1.0,
+				alpha = pc.alpha or 0.5,
+				p_scale = pc.scale or 1.0,
+				lifetime = 2.6 + math.random() * 1.2,
+			})
+		end
+	end
+
+	-- 2. Interactive Shrines / Altars (1 active max)
+	if not self.active_shrine_id and ok_h and hero_pos then
+		self.shrine_timer = (self.shrine_timer or 25.0) - dt
+		if self.shrine_timer <= 0 then
+			self.shrine_timer = SHRINE_INTERVAL
+			local spos = find_safe_spawn_near(hero_pos, 95, 190)
+			local sid = factory.create("#shrine_factory", vmath.vector3(spos.x, spos.y, 0.07))
+			if sid then
+				self.active_shrine_id = sid
+				msg.post("/gui#gui", "boss_warning", { title = "SHRINE APPEARED!", duration = 2.0, raw = true, color_green = true })
 			end
-			sound_manager.play_boss_warning()
-			msg.post("/gui#gui", "boss_warning", { title = label, duration = BOSS_WARN_LEAD_TIME })
+		end
+	end
+
+	-- 3. Biome Environmental Hazards (Desert lava geysers / Frost storms)
+	if biome.hazard and ok_h and hero_pos then
+		self.hazard_timer = (self.hazard_timer or biome.hazard.interval) - dt
+		if self.hazard_timer <= 0 then
+			self.hazard_timer = biome.hazard.interval
+			local hpos = find_safe_spawn_near(hero_pos, 24, 155)
+			local hz = biome.hazard
+			local hid = factory.create("#hazard_factory", vmath.vector3(hpos.x, hpos.y, 0.045), nil, {
+				kind = hash(hz.kind),
+				warning_time = hz.warning_time,
+				radius = hz.radius,
+				hero_damage = hz.hero_damage,
+				enemy_damage = hz.enemy_damage,
+			})
+			if hid then
+				table.insert(self.active_hazards, hid)
+				if #self.active_hazards > 10 then
+					table.remove(self.active_hazards, 1)
+				end
+			end
+		end
+	end
+
+	-- 4. Mid-biome mini-bosses & 3:00 Biome Boss (only while not yet in Endless)
+	if not game_state.final_boss_defeated then
+		for _, mb in ipairs(biome.mid_bosses or {}) do
+			if self.stage_time >= (mb.offset - BOSS_WARN_LEAD_TIME) and not self.warned_mid_bosses[mb.id] then
+				self.warned_mid_bosses[mb.id] = true
+				local label = boss_display_name(hash(mb.boss))
+				if mb.dual then
+					label = label .. " & " .. boss_display_name(hash(mb.dual))
+				end
+				sound_manager.play_boss_warning()
+				msg.post("/gui#gui", "boss_warning", { title = label, duration = BOSS_WARN_LEAD_TIME })
+			end
+			if self.stage_time >= mb.offset and not self.spawned_mid_bosses[mb.id] then
+				self.spawned_mid_bosses[mb.id] = true
+				spawn_boss(self, mb.boss, mb.hp, mb.spd, mb.dmg, false, false, 0)
+				if mb.dual then
+					spawn_boss(self, mb.dual, math.floor(mb.hp * 0.85), mb.spd, mb.dmg, false, false, 0)
+				end
+			end
 		end
 
-		if self.elapsed_time >= w.time and not self.spawned_wave_bosses[w.id] then
-			self.spawned_wave_bosses[w.id] = true
-			spawn_boss(self, w.boss, w.hp, w.spd, w.dmg)
-			if w.dual then
-				spawn_boss(self, w.dual, math.floor(w.hp * 0.8), w.spd, w.dmg)
+		local bcfg = biome.boss
+		if bcfg then
+			if self.stage_time >= (biome.duration - BIOME_BOSS_WARN_LEAD) and not self.biome_boss_warned then
+				self.biome_boss_warned = true
+				sound_manager.play_boss_warning()
+				local prefix = bcfg.is_final and "FINAL BOSS: " or "BIOME BOSS: "
+				msg.post("/gui#gui", "boss_warning", {
+					title = prefix .. bcfg.name,
+					duration = BIOME_BOSS_WARN_LEAD,
+					raw = true,
+				})
+			end
+			if self.stage_time >= biome.duration and not self.biome_boss_spawned then
+				self.biome_boss_spawned = true
+				local label_id = (biome.id == "desert") and 2 or 0
+				spawn_boss(self, bcfg.type, bcfg.hp, bcfg.spd, bcfg.dmg, not bcfg.is_final, bcfg.has_volley, label_id)
 			end
 		end
-	end
-
-	-- Final Boss Encounter (6:00 - Overlord Malakor)
-	if self.elapsed_time >= (FINAL_BOSS_TIME - FINAL_BOSS_WARN_LEAD) and not self.final_boss_warned then
-		self.final_boss_warned = true
-		sound_manager.play_boss_warning()
-		msg.post("/gui#gui", "boss_warning", {
-			title = "FINAL BOSS: " .. boss_display_name(hash("boss_final")),
-			duration = FINAL_BOSS_WARN_LEAD,
-			raw = true,
-		})
-	end
-	if self.elapsed_time >= FINAL_BOSS_TIME and not self.final_boss_spawned then
-		self.final_boss_spawned = true
-		spawn_boss(self, hash("boss_final"), 1650, 56, 32)
-	end
-
-	-- Recurring Mini-Boss encounters ONLY in Endless Mode (after defeating Overlord Malakor)
-	if game_state.final_boss_defeated then
+	else
+		-- Endless Mode recurring mini-bosses (only after defeating Overlord Malakor!)
 		self.recurring_boss_timer = (self.recurring_boss_timer or 45) - dt
 		if self.recurring_boss_timer <= BOSS_WARN_LEAD_TIME and not self.recurring_boss_warned then
 			self.recurring_boss_warned = true
-			local bosses = { hash("boss_hound"), hash("boss_necromancer"), hash("boss_death_knight") }
+			local bosses = { "boss_hound", "boss_necromancer", "boss_death_knight" }
 			self.next_recurring_boss = bosses[math.random(1, #bosses)]
 			sound_manager.play_boss_warning()
 			msg.post("/gui#gui", "boss_warning", {
-				title = boss_display_name(self.next_recurring_boss),
+				title = boss_display_name(hash(self.next_recurring_boss)),
 				duration = BOSS_WARN_LEAD_TIME,
 			})
 		end
-
 		if self.recurring_boss_timer <= 0 then
 			self.recurring_boss_timer = 50.0
 			self.recurring_boss_warned = false
-			local bosses = { hash("boss_hound"), hash("boss_necromancer"), hash("boss_death_knight") }
+			local bosses = { "boss_hound", "boss_necromancer", "boss_death_knight" }
 			local btype = self.next_recurring_boss or bosses[math.random(1, #bosses)]
 			self.next_recurring_boss = nil
-			local overtime = math.max(0, self.elapsed_time - FINAL_BOSS_TIME)
-			local boss_hp = math.floor(420 + overtime * 2.1)
-			local boss_dmg = math.floor(24 + overtime * 0.06)
-			spawn_boss(self, btype, boss_hp, 46, boss_dmg)
+			local overtime = math.max(0, self.elapsed_time - 540)
+			spawn_boss(self, btype, math.floor(520 + overtime * 2.2), 48, math.floor(26 + overtime * 0.06), false, false, 0)
 		end
 	end
 
-	-- Refill rush mode: if enemies drop below 3, rush spawn until there are at least 10!
+	-- 5. Enemy wave spawning (fast refill if < 3 alive)
 	if self.active_enemy_count < 3 then
 		self.is_refilling = true
 	elseif self.active_enemy_count >= 10 then
@@ -314,11 +431,11 @@ function update(self, dt)
 
 	local spawn_interval
 	if self.is_refilling then
-		spawn_interval = 0.20 -- rapid-fire reinforcement from all 5 spawn points!
+		spawn_interval = 0.20
 	elseif self.active_enemy_count < 10 then
 		spawn_interval = 0.40
 	else
-		spawn_interval = math.max(0.48, BASE_SPAWN_INTERVAL - (self.elapsed_time * 0.0035))
+		spawn_interval = math.max(0.45, BASE_SPAWN_INTERVAL - (self.elapsed_time * 0.003))
 	end
 
 	if self.spawn_timer <= 0 then
@@ -328,6 +445,41 @@ function update(self, dt)
 end
 
 function on_message(self, message_id, message)
+	if message_id == hash("advance_biome") then
+		local next_biome = biomes_data.get_next(self.current_biome and self.current_biome.id or "crypt")
+		if next_biome then
+			clear_arena_entities(self)
+			apply_biome_arena(self, next_biome.id)
+			local safe_center = pathfinding.get_nearest_walkable_world(vmath.vector3(0, 0, 0.1))
+			msg.post("/hero_ob#controller", "biome_entered", { position = safe_center })
+			sound_manager.play_evolution()
+			msg.post("/gui#gui", "boss_warning", {
+				title = string.format("BIOME %d/3: %s", next_biome.index, next_biome.name),
+				duration = 3.2,
+				raw = true,
+			})
+		end
+		return
+	end
+
+	if message_id == hash("shrine_cleared") then
+		if self.active_shrine_id == message.id then
+			self.active_shrine_id = nil
+		end
+		return
+	end
+
+	if message_id == hash("shrine_reward") then
+		local safe = pathfinding.get_nearest_walkable_world(message.position or vmath.vector3(0, 0, 0.08))
+		factory.create("#chest_factory", vmath.vector3(safe.x, safe.y, 0.08))
+		local gold_mult = (game_state.meta_gold_mult or 1.0) * (game_state.biome_gold_mult or 1.0)
+		for _ = 1, 2 do
+			local gval = math.max(1, math.floor(math.random(8, 14) * gold_mult + 0.5))
+			factory.create("#gold_factory", vmath.vector3(safe.x, safe.y, 0.075), nil, { gold_value = gval })
+		end
+		return
+	end
+
 	if message_id == hash("spawn_damage_text") then
 		local pos = message.position
 		if pos and is_finite_vector3(pos) then
@@ -359,11 +511,8 @@ function on_message(self, message_id, message)
 				local rot = vmath.quat_rotation_z(math.atan2(dy, dx))
 				factory.create("#lightning_factory", mid, rot, {
 					fx_kind = hash("arc"),
-					tint_r = r,
-					tint_g = g,
-					tint_b = b,
-					length = dist,
-					scale_mult = sm,
+					tint_r = r, tint_g = g, tint_b = b,
+					length = dist, scale_mult = sm,
 				})
 			end
 		elseif message.position and is_finite_vector3(message.position) then
@@ -371,18 +520,13 @@ function on_message(self, message_id, message)
 			if kind == "ring" then
 				factory.create("#lightning_factory", vmath.vector3(p.x, p.y, 0.44), nil, {
 					fx_kind = hash("ring"),
-					tint_r = r,
-					tint_g = g,
-					tint_b = b,
+					tint_r = r, tint_g = g, tint_b = b,
 					scale_mult = sm,
 				})
 			else
-				-- Vertical sky bolt with bottom tip anchored onto target
 				factory.create("#lightning_factory", vmath.vector3(p.x, p.y + 62 * sm, 0.45), nil, {
 					fx_kind = hash("bolt"),
-					tint_r = r,
-					tint_g = g,
-					tint_b = b,
+					tint_r = r, tint_g = g, tint_b = b,
 					scale_mult = sm,
 				})
 			end
@@ -397,8 +541,7 @@ function on_message(self, message_id, message)
 			local dy = message.dir_y or 0.0
 			local rot = vmath.quat_rotation_z(math.atan2(dy, dx))
 			factory.create("#projectile_factory", vmath.vector3(p.x, p.y, 0.22), rot, {
-				dir_x = dx,
-				dir_y = dy,
+				dir_x = dx, dir_y = dy,
 				speed = message.speed or 300.0,
 				damage = message.damage or 14,
 				pierce = message.pierce or 1,
@@ -417,8 +560,7 @@ function on_message(self, message_id, message)
 			local dy = message.dir_y or 0.0
 			local rot = vmath.quat_rotation_z(math.atan2(dy, dx))
 			factory.create("#enemy_projectile_factory", vmath.vector3(p.x, p.y, 0.21), rot, {
-				dir_x = dx,
-				dir_y = dy,
+				dir_x = dx, dir_y = dy,
 				speed = message.speed or 165.0,
 				damage = message.damage or 8,
 				lifetime = message.lifetime or 2.6,
@@ -443,10 +585,8 @@ function on_message(self, message_id, message)
 			hp, spd, dmg = 78, 60, 18
 		end
 		for _ = 1, count do
-			local ang = math.random() * math.pi * 2
-			local r = 28 + math.random() * 20
-			local cand = vmath.vector3(base_pos.x + math.cos(ang) * r, base_pos.y + math.sin(ang) * r, 0.05)
-			local p = pathfinding.is_walkable_world(cand) and cand or vmath.vector3(base_pos.x, base_pos.y, 0.05)
+			local p = find_safe_spawn_near(base_pos, 24, 52)
+			p.z = 0.05
 			local eid = factory.create(self.factory_components[1], p, nil, {
 				enemy_type = ehash,
 				enemy_level = 9,
@@ -470,15 +610,15 @@ function on_message(self, message_id, message)
 		end
 		msg.post("/gui#gui", "update_kills", { kills = self.enemy_kills })
 
-		-- Spawn XP gem & Gold coins with Luck scaling
-		local pos = message.position
-		if pos and is_finite_vector3(pos) then
-			local gem_pos = vmath.vector3(pos.x, pos.y, 0.07)
-			local gold_mult = game_state.meta_gold_mult or 1.0
+		-- Guarantee ALL drops (XP gems, gold coins, chests) land on reachable walkable floor!
+		local safe_pos = pathfinding.get_nearest_walkable_world(message.position)
+		local gold_mult = (game_state.meta_gold_mult or 1.0) * (game_state.biome_gold_mult or 1.0)
+
+		if safe_pos and is_finite_vector3(safe_pos) then
+			local gem_pos = vmath.vector3(safe_pos.x, safe_pos.y, 0.07)
 			if message.is_final_boss then
-				local boss_gem_xp = 90
 				for _ = 1, 3 do
-					factory.create("#xp_factory", gem_pos, nil, { xp_value = boss_gem_xp })
+					factory.create("#xp_factory", gem_pos, nil, { xp_value = 95 })
 				end
 				for _ = 1, 5 do
 					local gval = math.max(1, math.floor(math.random(18, 25) * gold_mult + 0.5))
@@ -512,19 +652,34 @@ function on_message(self, message_id, message)
 			end
 		end
 
-		local effective_chest_chance = CHEST_DROP_CHANCE + (game_state.meta_chest_chance_bonus or 0)
+		local effective_chest_chance = CHEST_DROP_CHANCE + (game_state.meta_chest_chance_bonus or 0) + (game_state.biome_chest_chance_bonus or 0)
 		local should_drop = message.is_boss or (math.random() <= effective_chest_chance)
-		if should_drop and pos then
-			local chest_pos = vmath.vector3(pos.x, pos.y, 0.08)
+		if should_drop and safe_pos then
+			local chest_pos = vmath.vector3(safe_pos.x, safe_pos.y, 0.08)
 			factory.create("#chest_factory", chest_pos)
-			print("Chest dropped" .. (message.is_boss and " (BOSS REWARD)" or ""))
 		end
+
+		local biome = self.current_biome or biomes_data.BY_ID.crypt
 		if message.is_final_boss then
 			game_state.final_boss_defeated = true
-			local gold_mult = game_state.meta_gold_mult or 1.0
-			local bonus_gold = math.floor(150 * gold_mult + 0.5)
-			game_state.add_run_gold(bonus_gold)
-			msg.post("/gui#gui", "victory", { bonus_gold = bonus_gold })
+			local reward = meta_progression.claim_biome_reward(biome.id, biome.clear_reward, biome.first_clear_bonus)
+			msg.post("/gui#gui", "victory", {
+				bonus_gold = reward.reward_gold,
+				is_first_clear = reward.is_first_clear,
+				biome_name = biome.name,
+			})
+		elseif message.is_biome_boss then
+			local reward = meta_progression.claim_biome_reward(biome.id, biome.clear_reward, biome.first_clear_bonus)
+			local next_b = biomes_data.get_next(biome.id)
+			msg.post("/gui#gui", "stage_clear", {
+				biome_name = biome.name,
+				next_biome_name = next_b and next_b.name or "NEXT STAGE",
+				reward_gold = reward.reward_gold,
+				base_reward = reward.base_reward,
+				first_bonus = reward.first_bonus,
+				is_first_clear = reward.is_first_clear,
+				total_gold = reward.total_gold,
+			})
 		elseif message.is_boss then
 			msg.post("/gui#gui", "boss_defeated", { name = message.boss_name or "MINI-BOSS" })
 		end

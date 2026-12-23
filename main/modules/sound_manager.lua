@@ -110,4 +110,8 @@ function M.play_evolution()
 	pcall(sound.play, "/sound_manager#sound_evolution", { gain = 0.92 })
 end
 
+function M.play_shrine()
+	pcall(sound.play, "/sound_manager#sound_shrine", { gain = 0.88 })
+end
+
 return M

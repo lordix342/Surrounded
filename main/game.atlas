@@ -170,6 +170,15 @@ images {
   image: "/assets/skills/fx_lightning_ring.png"
 }
 images {
+  image: "/assets/skills/shrine_altar.png"
+}
+images {
+  image: "/assets/skills/fx_dot.png"
+}
+images {
+  image: "/assets/skills/fx_hazard_circle.png"
+}
+images {
   image: "/assets/ui/ui_frame_timer.png"
 }
 images {

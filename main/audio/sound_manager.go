@@ -97,3 +97,12 @@ embedded_components {
   "gain: 0.92\n"
   ""
 }
+embedded_components {
+  id: "sound_shrine"
+  type: "sound"
+  data: "sound: \"/assets/music/shrine.wav\"\n"
+  "looping: 0\n"
+  "group: \"master\"\n"
+  "gain: 0.88\n"
+  ""
+}

@@ -1,0 +1,50 @@
+local game_state = require("main.modules.game_state")
+
+go.property("vx", 10.0)
+go.property("vy", -18.0)
+go.property("tint_r", 0.9)
+go.property("tint_g", 0.9)
+go.property("tint_b", 1.0)
+go.property("alpha", 0.55)
+go.property("p_scale", 1.0)
+go.property("lifetime", 3.2)
+
+function init(self)
+	self.age = 0
+	self.sway_phase = math.random() * 6.28
+	local pos = go.get_position()
+	pos.z = 0.55
+	go.set_position(pos)
+	local s = (self.p_scale or 1.0) * (0.7 + math.random() * 0.65)
+	go.set_scale(vmath.vector3(s, s, 1.0))
+	go.set("#sprite", "tint", vmath.vector4(self.tint_r, self.tint_g, self.tint_b, 0.0))
+end
+
+function update(self, dt)
+	if game_state.dead or game_state.paused or game_state.stage_clear_showing then
+		return
+	end
+
+	self.age = self.age + dt
+	if self.age >= self.lifetime then
+		go.delete()
+		return
+	end
+
+	local pos = go.get_position()
+	local sway = math.sin(self.age * 2.4 + self.sway_phase) * 14.0
+	pos.x = pos.x + (self.vx + sway) * dt
+	pos.y = pos.y + self.vy * dt
+	go.set_position(pos)
+
+	local t = self.age / self.lifetime
+	local a
+	if t < 0.2 then
+		a = (t / 0.2) * self.alpha
+	elseif t > 0.72 then
+		a = ((1.0 - t) / 0.28) * self.alpha
+	else
+		a = self.alpha
+	end
+	go.set("#sprite", "tint.w", math.max(0, a))
+end

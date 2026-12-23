@@ -24,5 +24,5 @@ title = Surrounded
 dependencies#0 = https://github.com/selimanac/defold-astar/archive/master.zip
 
 [tilemap]
-max_tile_count = 35000
+max_tile_count = 120000
 

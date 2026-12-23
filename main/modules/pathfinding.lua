@@ -113,8 +113,8 @@ local function is_tile_wall(tile_val)
 	return WALL_TILE_IDS[tile_val - 1] == true
 end
 
-function M.init(tilemap_url)
-	if initialized then
+function M.init(tilemap_url, force_rebuild)
+	if initialized and not force_rebuild then
 		return
 	end
 
@@ -164,6 +164,32 @@ function M.init(tilemap_url)
 	end
 
 	initialized = true
+end
+
+function M.rebuild(tilemap_url)
+	initialized = false
+	M.init(tilemap_url, true)
+end
+
+function M.get_nearest_walkable_world(world_pos)
+	if not initialized then
+		M.init()
+	end
+	if not world_pos then
+		return vmath.vector3(0, 0, 0.07)
+	end
+	local tx, ty = world_to_tile(world_pos.x, world_pos.y)
+	local gx, gy = tile_to_grid(tx, ty)
+	if is_grid_walkable(gx, gy) then
+		return vmath.vector3(world_pos.x, world_pos.y, world_pos.z or 0.07)
+	end
+	local sgx, sgy = snap_to_walkable(gx, gy)
+	if is_grid_walkable(sgx, sgy) then
+		local ntx, nty = grid_to_tile(sgx, sgy)
+		local nwx, nwy = tile_to_world(ntx, nty)
+		return vmath.vector3(nwx, nwy, world_pos.z or 0.07)
+	end
+	return vmath.vector3(0, 0, world_pos.z or 0.07)
 end
 
 function M.is_available()

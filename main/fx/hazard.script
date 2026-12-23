@@ -1,0 +1,117 @@
+local game_state = require("main.modules.game_state")
+local sound_manager = require("main.modules.sound_manager")
+
+go.property("kind", hash("lava_geyser"))
+go.property("warning_time", 1.25)
+go.property("radius", 44.0)
+go.property("hero_damage", 18)
+go.property("enemy_damage", 30)
+
+function init(self)
+	self.hero_url = msg.url("/hero_ob")
+	self.timer = self.warning_time or 1.25
+	self.erupted = false
+	self.anim_time = 0
+
+	local pos = go.get_position()
+	pos.z = 0.045
+	go.set_position(pos)
+
+	local base_scale = (self.radius or 44.0) / 32.0
+	go.set_scale(vmath.vector3(base_scale, base_scale, 1.0))
+
+	if self.kind == hash("frost_storm") then
+		go.set("#sprite", "tint", vmath.vector4(0.45, 1.25, 2.0, 0.35))
+	else
+		go.set("#sprite", "tint", vmath.vector4(2.0, 0.62, 0.15, 0.35))
+	end
+end
+
+local function erupt(self)
+	self.erupted = true
+	local my_pos = go.get_position()
+	local r = self.radius or 44.0
+	local is_frost = (self.kind == hash("frost_storm"))
+
+	if is_frost then
+		go.set("#sprite", "tint", vmath.vector4(0.75, 1.75, 2.6, 0.95))
+		msg.post("/controller", "spawn_lightning_fx", {
+			kind = "ring",
+			position = my_pos,
+			r = 0.55, g = 1.65, b = 2.6,
+			scale_mult = r / 30.0,
+		})
+	else
+		go.set("#sprite", "tint", vmath.vector4(2.6, 1.0, 0.25, 0.95))
+		msg.post("/controller", "spawn_lightning_fx", {
+			kind = "ring",
+			position = my_pos,
+			r = 2.5, g = 0.72, b = 0.18,
+			scale_mult = r / 30.0,
+		})
+	end
+	sound_manager.play_lightning()
+
+	-- Affect hero if inside eruption circle
+	local ok_h, hero_pos = pcall(go.get_position, self.hero_url)
+	if ok_h and hero_pos then
+		local dh = hero_pos - my_pos
+		dh.z = 0
+		if vmath.length(dh) <= r then
+			if (self.hero_damage or 0) > 0 then
+				msg.post(self.hero_url, "enemy_hit", { damage = self.hero_damage })
+			end
+			if is_frost then
+				game_state.hero_slow_timer = 1.4
+				game_state.hero_slow_factor = 0.72
+			end
+		end
+	end
+
+	-- Also damage (or slow) enemies lured inside the hazard!
+	game_state.for_each_enemy(function(enemy_id)
+		local ok_e, epos = pcall(go.get_position, enemy_id)
+		if ok_e and epos then
+			local de = epos - my_pos
+			de.z = 0
+			if vmath.length(de) <= r then
+				if (self.enemy_damage or 0) > 0 then
+					msg.post(enemy_id, "weapon_hit", { damage = self.enemy_damage, source_pos = my_pos })
+				end
+				if is_frost then
+					msg.post(enemy_id, "apply_slow", { duration = 2.5, factor = 0.35 })
+				end
+			end
+		end
+	end)
+
+	go.animate("#sprite", "tint.w", go.PLAYBACK_ONCE_FORWARD, 0.0, go.EASING_INQUAD, 0.32, 0, function()
+		go.delete()
+	end)
+end
+
+function update(self, dt)
+	if self.erupted or not game_state.is_running() then
+		return
+	end
+
+	self.timer = self.timer - dt
+	self.anim_time = self.anim_time + dt
+	local p = 1.0 - math.max(0, self.timer / math.max(0.01, self.warning_time or 1.25))
+	local pulse = 0.5 + 0.5 * math.sin(self.anim_time * (8.0 + p * 18.0))
+	local a = 0.25 + 0.45 * p + 0.20 * pulse
+	go.set("#sprite", "tint.w", math.min(0.95, a))
+
+	if self.timer <= 0 then
+		erupt(self)
+	end
+end
+
+function on_message(self, message_id)
+	if message_id == hash("despawn_biome_clear") then
+		if not self.erupted then
+			self.erupted = true
+			go.delete()
+		end
+	end
+end
