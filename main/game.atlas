@@ -137,6 +137,15 @@ images {
   image: "/assets/skills/aura_frost.png"
 }
 images {
+  image: "/assets/skills/fx_lightning_bolt.png"
+}
+images {
+  image: "/assets/skills/fx_chain_arc.png"
+}
+images {
+  image: "/assets/skills/fx_lightning_ring.png"
+}
+images {
   image: "/assets/ui/ui_frame_timer.png"
 }
 images {

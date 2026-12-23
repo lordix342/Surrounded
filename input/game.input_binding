@@ -46,3 +46,27 @@ key_trigger {
   input: KEY_P
   action: "pause_toggle"
 }
+key_trigger {
+  input: KEY_ENTER
+  action: "confirm"
+}
+key_trigger {
+  input: KEY_SPACE
+  action: "confirm"
+}
+key_trigger {
+  input: KEY_1
+  action: "select_1"
+}
+key_trigger {
+  input: KEY_2
+  action: "select_2"
+}
+key_trigger {
+  input: KEY_3
+  action: "select_3"
+}
+key_trigger {
+  input: KEY_4
+  action: "select_4"
+}

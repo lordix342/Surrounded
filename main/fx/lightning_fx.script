@@ -1,0 +1,54 @@
+go.property("fx_kind", hash("bolt"))
+go.property("tint_r", 0.7)
+go.property("tint_g", 1.5)
+go.property("tint_b", 2.2)
+go.property("length", 64.0)
+go.property("scale_mult", 1.0)
+
+function init(self)
+	local sm = self.scale_mult or 1.0
+
+	if self.fx_kind == hash("arc") then
+		sprite.play_flipbook("#sprite", hash("fx_chain_arc"))
+		local sx = math.max(0.15, (self.length or 64.0) / 128.0)
+		local sy = 0.85 * sm
+		go.set("#sprite", "tint", vmath.vector4(self.tint_r, self.tint_g, self.tint_b, 1.0))
+		go.set_scale(vmath.vector3(sx, sy * 1.25, 1))
+		go.animate(".", "scale.y", go.PLAYBACK_ONCE_FORWARD, sy * 0.35, go.EASING_OUTQUAD, 0.22)
+		timer.delay(0.05, false, function()
+			go.set("#sprite", "tint.w", 0.6)
+		end)
+		timer.delay(0.09, false, function()
+			go.set("#sprite", "tint.w", 1.0)
+			go.animate("#sprite", "tint.w", go.PLAYBACK_ONCE_FORWARD, 0.0, go.EASING_INQUAD, 0.14)
+		end)
+		timer.delay(0.24, false, function()
+			go.delete()
+		end)
+	elseif self.fx_kind == hash("ring") then
+		sprite.play_flipbook("#sprite", hash("fx_lightning_ring"))
+		go.set("#sprite", "tint", vmath.vector4(self.tint_r, self.tint_g, self.tint_b, 0.95))
+		go.set_scale(vmath.vector3(0.22 * sm, 0.22 * sm, 1))
+		go.animate(".", "scale", go.PLAYBACK_ONCE_FORWARD, vmath.vector3(1.18 * sm, 1.18 * sm, 1), go.EASING_OUTQUAD, 0.24)
+		go.animate("#sprite", "tint.w", go.PLAYBACK_ONCE_FORWARD, 0.0, go.EASING_INQUAD, 0.24)
+		timer.delay(0.26, false, function()
+			go.delete()
+		end)
+	else
+		-- Vertical sky lightning bolt
+		sprite.play_flipbook("#sprite", hash("fx_lightning_bolt"))
+		go.set("#sprite", "tint", vmath.vector4(self.tint_r, self.tint_g, self.tint_b, 1.0))
+		go.set_scale(vmath.vector3(1.15 * sm, 1.10 * sm, 1))
+		go.animate(".", "scale.x", go.PLAYBACK_ONCE_FORWARD, 0.35 * sm, go.EASING_OUTQUAD, 0.26)
+		timer.delay(0.06, false, function()
+			go.set("#sprite", "tint.w", 0.55)
+		end)
+		timer.delay(0.10, false, function()
+			go.set("#sprite", "tint.w", 1.0)
+			go.animate("#sprite", "tint.w", go.PLAYBACK_ONCE_FORWARD, 0.0, go.EASING_INQUAD, 0.16)
+		end)
+		timer.delay(0.28, false, function()
+			go.delete()
+		end)
+	end
+end

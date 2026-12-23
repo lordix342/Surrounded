@@ -4,6 +4,8 @@ local cooldowns = {}
 local MIN_SLASH_INTERVAL = 0.05
 local MIN_DEATH_INTERVAL = 0.05
 local MIN_HURT_INTERVAL = 0.15
+local MIN_LIGHTNING_INTERVAL = 0.12
+local MIN_BOSS_WARN_INTERVAL = 1.0
 
 function M.play_music()
 	pcall(sound.play, "/sound_manager#music", { gain = 0.55 })
@@ -42,6 +44,27 @@ end
 
 function M.play_chest_open()
 	pcall(sound.play, "/sound_manager#sound_chest_open", { gain = 0.95 })
+end
+
+function M.play_lightning()
+	local now = os.clock()
+	if not cooldowns.lightning or (now - cooldowns.lightning) > MIN_LIGHTNING_INTERVAL then
+		cooldowns.lightning = now
+		local pitch = 0.90 + math.random() * 0.22
+		pcall(sound.play, "/sound_manager#sound_lightning", { gain = 0.70, speed = pitch })
+	end
+end
+
+function M.play_level_up()
+	pcall(sound.play, "/sound_manager#sound_level_up", { gain = 0.85 })
+end
+
+function M.play_boss_warning()
+	local now = os.clock()
+	if not cooldowns.boss_warn or (now - cooldowns.boss_warn) > MIN_BOSS_WARN_INTERVAL then
+		cooldowns.boss_warn = now
+		pcall(sound.play, "/sound_manager#sound_boss_warning", { gain = 0.90 })
+	end
 end
 
 return M

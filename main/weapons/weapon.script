@@ -45,14 +45,21 @@ local function setup_slot(self, slot_index, slot_count, keep_phase)
 end
 
 local function get_effective_damage(self)
-	return (self.base_damage or DAMAGE_BY_LEVEL[1]) + (game_state.card_weapon_damage_bonus or 0)
+	return (self.base_damage or DAMAGE_BY_LEVEL[1])
+		+ (game_state.hero_weapon_damage_bonus or 0)
+		+ (game_state.card_weapon_damage_bonus or 0)
+end
+
+local function get_effective_radius(self)
+	return (self.radius or RADIUS_BY_LEVEL[1]) * (game_state.hero_weapon_radius_mult or 1.0)
 end
 
 local function get_effective_rotation_speed(self)
 	local base = self.base_rotation_speed or ROTATION_SPEED_BY_LEVEL[1]
+	local hero_mult = game_state.hero_weapon_spin_mult or 1.0
 	local card_mult = game_state.card_weapon_spin_mult or 1.0
 	local skill_mult = game_state.sword_spin_mult or 1.0
-	return base * card_mult * skill_mult
+	return base * hero_mult * card_mult * skill_mult
 end
 
 function init(self)
@@ -83,7 +90,7 @@ function update(self, dt)
 		return
 	end
 
-	local offset = vmath.vector3(math.cos(self.angle), math.sin(self.angle), 0) * self.radius
+	local offset = vmath.vector3(math.cos(self.angle), math.sin(self.angle), 0) * get_effective_radius(self)
 	local new_pos = hero_pos + offset
 	new_pos.z = 0.15
 	if is_finite_vector3(new_pos) then
@@ -100,10 +107,13 @@ function on_message(self, message_id, message)
 			if timer <= 0 then
 				self.hit_timers[key] = HIT_INTERVAL
 				sound_manager.play_slash()
+				local dmg, is_crit = game_state.roll_crit(get_effective_damage(self))
+				local total_kb = (game_state.hero_knockback_bonus or 0) + (game_state.card_knockback_bonus or 0)
 				msg.post(enemy_id, "weapon_hit", {
-					damage = get_effective_damage(self),
+					damage = dmg,
+					is_crit = is_crit,
 					source_pos = go.get_position(),
-					knockback_bonus = game_state.card_knockback_bonus or 0,
+					knockback_bonus = total_kb,
 				})
 			end
 		end

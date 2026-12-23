@@ -1,4 +1,5 @@
 local game_state = require("main.modules.game_state")
+local heroes_data = require("main.modules.heroes_data")
 local pathfinding = require("main.modules.pathfinding")
 local sound_manager = require("main.modules.sound_manager")
 
@@ -46,6 +47,9 @@ function init(self)
 	self.active_enemy_count = 0
 	self.is_refilling = false
 	self.spawned_wave_bosses = {}
+	self.warned_wave_bosses = {}
+	self.recurring_boss_warned = false
+	self.recurring_boss_timer = 60
 	math.randomseed(os.time())
 	pathfinding.init(msg.url("/arena#game_arena"))
 	sound_manager.play_music()
@@ -154,6 +158,19 @@ local function spawn_enemy(self)
 	end
 end
 
+local BOSS_WARN_LEAD_TIME = 3.5
+
+local function boss_display_name(boss_hash)
+	if boss_hash == hash("boss_hound") then
+		return heroes_data.BOSS_INFO.boss_hound.name
+	elseif boss_hash == hash("boss_necromancer") then
+		return heroes_data.BOSS_INFO.boss_necromancer.name
+	elseif boss_hash == hash("boss_death_knight") then
+		return heroes_data.BOSS_INFO.boss_death_knight.name
+	end
+	return "MINI-BOSS"
+end
+
 -- Wave definitions with mid-wave mini-boss encounters
 local WAVES = {
 	{ id = "w1_boss", time = 40,  boss = hash("boss_hound"),        hp = 110, spd = 62, dmg = 12 },
@@ -170,8 +187,18 @@ function update(self, dt)
 	self.elapsed_time = self.elapsed_time + dt
 	self.spawn_timer = self.spawn_timer - dt
 
-	-- Check structured mid-wave mini-bosses
+	-- Check structured mid-wave mini-boss warnings & spawns
 	for _, w in ipairs(WAVES) do
+		if self.elapsed_time >= (w.time - BOSS_WARN_LEAD_TIME) and not self.warned_wave_bosses[w.id] then
+			self.warned_wave_bosses[w.id] = true
+			local label = boss_display_name(w.boss)
+			if w.dual then
+				label = label .. " & " .. boss_display_name(w.dual)
+			end
+			sound_manager.play_boss_warning()
+			msg.post("/gui#gui", "boss_warning", { title = label, duration = BOSS_WARN_LEAD_TIME })
+		end
+
 		if self.elapsed_time >= w.time and not self.spawned_wave_bosses[w.id] then
 			self.spawned_wave_bosses[w.id] = true
 			spawn_boss(self, w.boss, w.hp, w.spd, w.dmg)
@@ -183,14 +210,29 @@ function update(self, dt)
 
 	-- Recurring Mini-Boss encounters in endless late game (after 5 minutes)
 	self.recurring_boss_timer = (self.recurring_boss_timer or 60) - dt
-	if self.elapsed_time > 310 and self.recurring_boss_timer <= 0 then
-		self.recurring_boss_timer = 55.0
-		local bosses = { hash("boss_hound"), hash("boss_necromancer"), hash("boss_death_knight") }
-		local btype = bosses[math.random(1, #bosses)]
-		local overtime = self.elapsed_time - 310
-		local boss_hp = math.floor(380 + overtime * 1.8)
-		local boss_dmg = math.floor(22 + overtime * 0.06)
-		spawn_boss(self, btype, boss_hp, 42, boss_dmg)
+	if self.elapsed_time > 310 then
+		if self.recurring_boss_timer <= BOSS_WARN_LEAD_TIME and not self.recurring_boss_warned then
+			self.recurring_boss_warned = true
+			local bosses = { hash("boss_hound"), hash("boss_necromancer"), hash("boss_death_knight") }
+			self.next_recurring_boss = bosses[math.random(1, #bosses)]
+			sound_manager.play_boss_warning()
+			msg.post("/gui#gui", "boss_warning", {
+				title = boss_display_name(self.next_recurring_boss),
+				duration = BOSS_WARN_LEAD_TIME,
+			})
+		end
+
+		if self.recurring_boss_timer <= 0 then
+			self.recurring_boss_timer = 55.0
+			self.recurring_boss_warned = false
+			local bosses = { hash("boss_hound"), hash("boss_necromancer"), hash("boss_death_knight") }
+			local btype = self.next_recurring_boss or bosses[math.random(1, #bosses)]
+			self.next_recurring_boss = nil
+			local overtime = self.elapsed_time - 310
+			local boss_hp = math.floor(380 + overtime * 1.8)
+			local boss_dmg = math.floor(22 + overtime * 0.06)
+			spawn_boss(self, btype, boss_hp, 42, boss_dmg)
+		end
 	end
 
 	-- Refill rush mode: if enemies drop below 3, rush spawn until there are at least 10!
@@ -229,6 +271,55 @@ function on_message(self, message_id, message)
 		return
 	end
 
+	if message_id == hash("spawn_lightning_fx") then
+		local kind = message.kind or "bolt"
+		local r = message.r or 0.7
+		local g = message.g or 1.5
+		local b = message.b or 2.2
+		local sm = message.scale_mult or 1.0
+
+		if kind == "arc" and message.from and message.to then
+			local p1 = message.from
+			local p2 = message.to
+			local dx = p2.x - p1.x
+			local dy = p2.y - p1.y
+			local dist = math.sqrt(dx * dx + dy * dy)
+			if dist > 2 then
+				local mid = vmath.vector3((p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5, 0.46)
+				local rot = vmath.quat_rotation_z(math.atan2(dy, dx))
+				factory.create("#lightning_factory", mid, rot, {
+					fx_kind = hash("arc"),
+					tint_r = r,
+					tint_g = g,
+					tint_b = b,
+					length = dist,
+					scale_mult = sm,
+				})
+			end
+		elseif message.position and is_finite_vector3(message.position) then
+			local p = message.position
+			if kind == "ring" then
+				factory.create("#lightning_factory", vmath.vector3(p.x, p.y, 0.44), nil, {
+					fx_kind = hash("ring"),
+					tint_r = r,
+					tint_g = g,
+					tint_b = b,
+					scale_mult = sm,
+				})
+			else
+				-- Vertical sky bolt with bottom tip anchored onto target
+				factory.create("#lightning_factory", vmath.vector3(p.x, p.y + 62 * sm, 0.45), nil, {
+					fx_kind = hash("bolt"),
+					tint_r = r,
+					tint_g = g,
+					tint_b = b,
+					scale_mult = sm,
+				})
+			end
+		end
+		return
+	end
+
 	if message_id == hash("enemy_killed") then
 		self.active_enemy_count = math.max(0, self.active_enemy_count - 1)
 		self.enemy_kills = self.enemy_kills + 1
@@ -257,6 +348,9 @@ function on_message(self, message_id, message)
 			local chest_pos = vmath.vector3(pos.x, pos.y, 0.08)
 			factory.create("#chest_factory", chest_pos)
 			print("Chest dropped" .. (message.is_boss and " (BOSS REWARD)" or ""))
+		end
+		if message.is_boss then
+			msg.post("/gui#gui", "boss_defeated", { name = message.boss_name or "MINI-BOSS" })
 		end
 	end
 end

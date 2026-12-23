@@ -69,6 +69,12 @@ embedded_instances {
   "  data: \"prototype: \\\"/main/fx/xp_gem.go\\\"\\n"
   "\"\n"
   "}\n"
+  "embedded_components {\n"
+  "  id: \"lightning_factory\"\n"
+  "  type: \"factory\"\n"
+  "  data: \"prototype: \\\"/main/fx/lightning_fx.go\\\"\\n"
+  "\"\n"
+  "}\n"
   ""
 }
 embedded_instances {

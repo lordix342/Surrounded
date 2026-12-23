@@ -1,15 +1,34 @@
 local skills_data = require("main.modules.skills_data")
 local upgrades_data = require("main.modules.upgrades_data")
+local heroes_data = require("main.modules.heroes_data")
 
 local M = {}
 
 local BASE_MAX_HEALTH = 100
 
 M.enemies = {}
+M.active_bosses = {}
+M.boss_order_counter = 0
+
+M.selecting_hero = true
+M.selected_hero_id = heroes_data.DEFAULT_HERO
 M.paused = false
 M.dead = false
 M.health = BASE_MAX_HEALTH
 M.max_health = BASE_MAX_HEALTH
+
+-- Hero class base stats (populated via apply_hero)
+M.hero_base_max_hp = BASE_MAX_HEALTH
+M.hero_base_speed = 160
+M.hero_max_speed = 230
+M.hero_start_swords = 2
+M.hero_weapon_damage_bonus = 0
+M.hero_weapon_spin_mult = 1.0
+M.hero_weapon_radius_mult = 1.0
+M.hero_knockback_bonus = 0
+M.crit_chance = 0.08
+M.crit_mult = 1.75
+M.skill_cd_mult = 1.0
 
 -- XP & Skill Tree Progression
 M.level = 1
@@ -50,6 +69,50 @@ M.regen_rate = 0
 M.swift_speed_mult = 1.0
 M.sword_spin_mult = 1.0
 
+function M.apply_hero(hero_id)
+	local h = heroes_data.get(hero_id)
+	M.selected_hero_id = h.id
+	M.hero_base_max_hp = h.max_hp
+	M.hero_base_speed = h.move_speed
+	M.hero_max_speed = h.max_move_speed
+	M.hero_start_swords = h.start_swords
+	M.hero_weapon_damage_bonus = h.weapon_damage_bonus
+	M.hero_weapon_spin_mult = h.weapon_spin_mult
+	M.hero_weapon_radius_mult = h.weapon_radius_mult
+	M.hero_knockback_bonus = h.knockback_bonus
+	M.crit_chance = h.crit_chance
+	M.crit_mult = h.crit_mult
+	M.skill_cd_mult = h.skill_cd_mult
+
+	M.skills = {}
+	if h.starting_skill then
+		M.skills[h.starting_skill] = 1
+	end
+
+	M.max_health = h.max_hp
+	M.health = h.max_hp
+	M.apply_skill_effects()
+	return h
+end
+
+function M.get_hero()
+	return heroes_data.get(M.selected_hero_id)
+end
+
+function M.start_run()
+	M.selecting_hero = false
+	M.paused = false
+	M.dead = false
+end
+
+function M.roll_crit(base_damage)
+	local dmg = base_damage or 1
+	if math.random() < (M.crit_chance or 0) then
+		return math.max(1, math.floor(dmg * (M.crit_mult or 1.75) + 0.5)), true
+	end
+	return dmg, false
+end
+
 function M.register_enemy(id)
 	if id then
 		M.enemies[id] = true
@@ -68,8 +131,45 @@ function M.for_each_enemy(callback)
 	end
 end
 
+function M.register_boss(id, name, sprite, hp, max_hp)
+	if not id then
+		return
+	end
+	M.boss_order_counter = (M.boss_order_counter or 0) + 1
+	M.active_bosses[id] = {
+		id = id,
+		name = name or "BOSS",
+		sprite = sprite or "boss_death_knight",
+		hp = math.max(0, hp or 0),
+		max_hp = math.max(1, max_hp or 1),
+		order = M.boss_order_counter,
+	}
+end
+
+function M.update_boss_hp(id, hp)
+	local entry = id and M.active_bosses[id]
+	if entry then
+		entry.hp = math.max(0, hp or 0)
+	end
+end
+
+function M.unregister_boss(id)
+	if id then
+		M.active_bosses[id] = nil
+	end
+end
+
+function M.get_active_bosses_list()
+	local list = {}
+	for _, entry in pairs(M.active_bosses) do
+		table.insert(list, entry)
+	end
+	table.sort(list, function(a, b) return a.order < b.order end)
+	return list
+end
+
 function M.is_running()
-	return (not M.paused) and (not M.dead)
+	return (not M.selecting_hero) and (not M.paused) and (not M.dead)
 end
 
 function M.set_paused(paused)
@@ -146,7 +246,6 @@ function M.get_remaining_skill_points_needed()
 		end
 	end
 
-	-- Subtract mutually exclusive second aura if neither chosen yet
 	if not has_fire and not has_frost then
 		needed = math.max(0, needed - skills_data.MAX_SKILL_LEVEL)
 	end
@@ -208,7 +307,6 @@ function M.can_unlock_skill(id)
 		return false, "MAX"
 	end
 
-	-- 1. Mutual exclusivity for Auras
 	if id == "fire_aura" and M.get_skill_level("frost_aura") > 0 then
 		return false, "EXCLUSIVE_FROST"
 	end
@@ -216,7 +314,6 @@ function M.can_unlock_skill(id)
 		return false, "EXCLUSIVE_FIRE"
 	end
 
-	-- 2. Prerequisite check (previous skill must be unlocked, level >= 1)
 	if skill.requires_aura then
 		if M.get_skill_level("fire_aura") == 0 and M.get_skill_level("frost_aura") == 0 then
 			return false, "REQUIRES_AURA"
@@ -249,7 +346,7 @@ function M.apply_skill_effects()
 	M.regen_rate = (vit_stats and vit_stats.regen_rate) or 0
 	local vit_hp_bonus = (vit_stats and vit_stats.max_hp_bonus) or 0
 
-	local target_max = BASE_MAX_HEALTH + (M.card_max_hp_bonus or 0) + vit_hp_bonus
+	local target_max = (M.hero_base_max_hp or BASE_MAX_HEALTH) + (M.card_max_hp_bonus or 0) + vit_hp_bonus
 	if target_max > M.max_health then
 		local diff = target_max - M.max_health
 		M.max_health = target_max
@@ -282,10 +379,12 @@ end
 
 function M.reset()
 	M.enemies = {}
+	M.active_bosses = {}
+	M.boss_order_counter = 0
+	M.selecting_hero = true
+	M.selected_hero_id = heroes_data.DEFAULT_HERO
 	M.paused = false
 	M.dead = false
-	M.health = BASE_MAX_HEALTH
-	M.max_health = BASE_MAX_HEALTH
 	M.level = 1
 	M.xp = 0
 	M.xp_next = 65
@@ -312,6 +411,7 @@ function M.reset()
 	M.regen_rate = 0
 	M.swift_speed_mult = 1.0
 	M.sword_spin_mult = 1.0
+	M.apply_hero(heroes_data.DEFAULT_HERO)
 end
 
 return M

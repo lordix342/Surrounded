@@ -1,4 +1,5 @@
 local game_state = require("main.modules.game_state")
+local heroes_data = require("main.modules.heroes_data")
 local skills_data = require("main.modules.skills_data")
 local upgrades_data = require("main.modules.upgrades_data")
 local sound_manager = require("main.modules.sound_manager")
@@ -60,27 +61,147 @@ end
 
 local function show_pause(self, visible)
 	gui.set_enabled(self.pause_root, visible)
-	gui.set_enabled(self.pause_btn, not visible and not game_state.dead and not self.upgrade_showing and not self.skill_tree_showing)
+	gui.set_enabled(self.pause_btn, not visible and not game_state.selecting_hero and not game_state.dead and not self.upgrade_showing and not self.skill_tree_showing)
 end
 
 local function show_death(self, visible)
 	gui.set_enabled(self.death_root, visible)
-	gui.set_enabled(self.pause_btn, not visible)
+	gui.set_enabled(self.pause_btn, not visible and not game_state.selecting_hero)
 	if visible then
 		gui.set_enabled(self.pause_root, false)
 		gui.set_enabled(self.upgrade_root, false)
 		gui.set_enabled(self.skill_tree_root, false)
+		gui.set_enabled(self.boss_warning_root, false)
+		gui.set_enabled(self.boss_bars[1].root, false)
+		gui.set_enabled(self.boss_bars[2].root, false)
 		self.upgrade_showing = false
 		self.skill_tree_showing = false
 	end
 end
 
 local function set_paused(self, paused)
-	if game_state.dead or self.upgrade_showing or self.skill_tree_showing then
+	if game_state.selecting_hero or game_state.dead or self.upgrade_showing or self.skill_tree_showing then
 		return
 	end
 	game_state.set_paused(paused)
 	show_pause(self, paused)
+end
+
+-- ====================================================================
+-- HERO SELECT SCREEN CONTROLLER
+-- ====================================================================
+
+local function refresh_hero_select_visuals(self)
+	local selected_id = self.selected_hero_id or heroes_data.DEFAULT_HERO
+	local selected = heroes_data.get(selected_id)
+
+	for i, slot in ipairs(self.hero_cards) do
+		local h = heroes_data.get(slot.id)
+		local is_sel = (slot.id == selected_id)
+		local ac = h.accent or { 1.0, 0.85, 0.35 }
+
+		gui.play_flipbook(slot.sprite, hash(h.sprite))
+		gui.set_text(slot.name, h.name)
+		gui.set_text(slot.role, h.role)
+		gui.set_text(slot.stats, h.stats_text)
+		gui.set_text(slot.key, string.format("[%d]", i))
+
+		if is_sel then
+			gui.set_scale(slot.box, vmath.vector3(1.07, 1.07, 1.0))
+			gui.set_color(slot.box, vmath.vector3(math.min(1.0, ac[1] * 0.55 + 0.55), math.min(1.0, ac[2] * 0.55 + 0.55), math.min(1.0, ac[3] * 0.55 + 0.55)))
+			gui.set_color(slot.portrait_bg, vmath.vector3(ac[1] * 0.25, ac[2] * 0.25, ac[3] * 0.25))
+		else
+			gui.set_scale(slot.box, vmath.vector3(0.96, 0.96, 1.0))
+			gui.set_color(slot.box, vmath.vector3(0.68, 0.70, 0.78))
+			gui.set_color(slot.portrait_bg, vmath.vector3(0.08, 0.10, 0.15))
+		end
+	end
+
+	gui.set_text(self.hero_passive_label, string.format("%s:  %s", selected.name, selected.passive))
+	local ac = selected.accent or { 1.0, 0.86, 0.35 }
+	gui.set_color(self.hero_passive_label, vmath.vector3(ac[1], ac[2], ac[3]))
+end
+
+local function select_hero_card(self, hero_id)
+	self.selected_hero_id = hero_id
+	refresh_hero_select_visuals(self)
+	sound_manager.play_slash()
+end
+
+local function confirm_hero_selection(self)
+	if not game_state.selecting_hero then
+		return
+	end
+	local chosen = self.selected_hero_id or heroes_data.DEFAULT_HERO
+	game_state.apply_hero(chosen)
+	game_state.start_run()
+
+	gui.set_enabled(self.hero_select_root, false)
+	gui.set_enabled(self.pause_btn, true)
+	gui.set_enabled(self.skills_hud_btn, true)
+	gui.set_enabled(self.hp_bg, true)
+	gui.set_enabled(self.xp_bg, true)
+
+	msg.post("/hero_ob#controller", "hero_selected", { hero_id = chosen })
+	sound_manager.play_level_up()
+	refresh_hp(self)
+	refresh_xp(self)
+	print("DEBUG: HERO CONFIRMED -> " .. tostring(chosen))
+end
+
+-- ====================================================================
+-- BOSS WARNING & HP BARS CONTROLLER
+-- ====================================================================
+
+local function show_boss_banner(self, text, duration, is_victory)
+	self.boss_warn_timer = duration or 3.2
+	self.boss_warn_is_victory = is_victory and true or false
+	gui.set_enabled(self.boss_warning_root, true)
+	gui.set_text(self.boss_warning_label, text)
+	if is_victory then
+		gui.set_color(self.boss_warning_label, vmath.vector3(0.45, 1.0, 0.55))
+	else
+		gui.set_color(self.boss_warning_label, vmath.vector3(1.0, 0.82, 0.28))
+	end
+end
+
+local BOSS_BAR_WIDTH = 476
+
+local function refresh_boss_bars(self, dt)
+	if game_state.selecting_hero or game_state.dead then
+		for i = 1, 2 do
+			gui.set_enabled(self.boss_bars[i].root, false)
+		end
+		return
+	end
+
+	local bosses = game_state.get_active_bosses_list()
+	for i = 1, 2 do
+		local bar = self.boss_bars[i]
+		local b = bosses[i]
+		if b and b.hp > 0 then
+			gui.set_enabled(bar.root, true)
+			if bar.last_boss_id ~= b.id then
+				bar.last_boss_id = b.id
+				bar.trail_ratio = b.hp / math.max(1, b.max_hp)
+				gui.play_flipbook(bar.icon, hash(b.sprite))
+				gui.set_text(bar.name, b.name)
+			end
+			local ratio = math.max(0, math.min(1, b.hp / math.max(1, b.max_hp)))
+			if (bar.trail_ratio or ratio) > ratio then
+				bar.trail_ratio = math.max(ratio, (bar.trail_ratio or ratio) - dt * 0.45)
+			else
+				bar.trail_ratio = ratio
+			end
+			gui.set_size(bar.fill, vmath.vector3(BOSS_BAR_WIDTH * ratio, 16, 0))
+			gui.set_size(bar.trail, vmath.vector3(BOSS_BAR_WIDTH * bar.trail_ratio, 16, 0))
+			gui.set_text(bar.hp_text, string.format("%d / %d", math.ceil(b.hp), math.floor(b.max_hp)))
+		else
+			bar.last_boss_id = nil
+			bar.trail_ratio = 0
+			gui.set_enabled(bar.root, false)
+		end
+	end
 end
 
 -- ====================================================================
@@ -312,7 +433,7 @@ local function resize_overlays(self)
 		self.last_win_h = win_h
 		local max_dim = math.max(4000, math.max(win_w, win_h) * 4)
 		local overlay_size = vmath.vector3(max_dim, max_dim, 0)
-		local overlays = { self.pause_root, self.death_root, self.upgrade_root, self.skill_tree_root }
+		local overlays = { self.pause_root, self.death_root, self.upgrade_root, self.skill_tree_root, self.hero_select_root }
 		for _, node in ipairs(overlays) do
 			if node then
 				gui.set_size(node, overlay_size)
@@ -351,6 +472,43 @@ function init(self)
 	self.retry_btn = gui.get_node("retry_btn")
 	self.upgrade_root = gui.get_node("upgrade_root")
 	self.skill_tree_root = gui.get_node("skill_tree_root")
+	self.hero_select_root = gui.get_node("hero_select_root")
+	self.hero_play_btn = gui.get_node("hero_play_btn")
+	self.hero_play_label = gui.get_node("hero_play_label")
+	self.hero_passive_label = gui.get_node("hero_passive_label")
+	self.selected_hero_id = heroes_data.DEFAULT_HERO
+	self.hero_cards = {}
+	for i, hero_id in ipairs(heroes_data.ORDER) do
+		self.hero_cards[i] = {
+			id = hero_id,
+			box = gui.get_node(string.format("hero_card_%d_box", i)),
+			portrait_bg = gui.get_node(string.format("hero_card_%d_portrait_bg", i)),
+			sprite = gui.get_node(string.format("hero_card_%d_sprite", i)),
+			name = gui.get_node(string.format("hero_card_%d_name", i)),
+			role = gui.get_node(string.format("hero_card_%d_role", i)),
+			stats = gui.get_node(string.format("hero_card_%d_stats", i)),
+			key = gui.get_node(string.format("hero_card_%d_key", i)),
+		}
+	end
+
+	-- Boss Warning & Boss HP Bars
+	self.boss_warning_root = gui.get_node("boss_warning_root")
+	self.boss_warning_label = gui.get_node("boss_warning_label")
+	self.boss_warn_timer = 0
+	self.boss_warn_is_victory = false
+	self.boss_bars = {}
+	for i = 1, 2 do
+		self.boss_bars[i] = {
+			root = gui.get_node(string.format("boss_bar_%d_root", i)),
+			icon = gui.get_node(string.format("boss_bar_%d_icon", i)),
+			name = gui.get_node(string.format("boss_bar_%d_name", i)),
+			hp_text = gui.get_node(string.format("boss_bar_%d_hp_text", i)),
+			fill = gui.get_node(string.format("boss_bar_%d_fill", i)),
+			trail = gui.get_node(string.format("boss_bar_%d_trail", i)),
+			last_boss_id = nil,
+			trail_ratio = 1.0,
+		}
+	end
 
 	-- Skill Tree Elements
 	self.tree_sp_label = gui.get_node("tree_sp_label")
@@ -440,31 +598,53 @@ function init(self)
 		},
 	}
 
-	gui.set_enabled(self.hp_bg, true)
-	gui.set_enabled(self.xp_bg, true)
-	gui.set_enabled(self.pause_btn, true)
-	gui.set_enabled(self.skills_hud_btn, true)
+	gui.set_enabled(self.hp_bg, false)
+	gui.set_enabled(self.xp_bg, false)
+	gui.set_enabled(self.pause_btn, false)
+	gui.set_enabled(self.skills_hud_btn, false)
 	gui.set_enabled(self.upgrade_root, false)
 	gui.set_enabled(self.skill_tree_root, false)
 	gui.set_enabled(self.tooltip_root, false)
+	gui.set_enabled(self.boss_warning_root, false)
+	gui.set_enabled(self.boss_bars[1].root, false)
+	gui.set_enabled(self.boss_bars[2].root, false)
+	gui.set_enabled(self.hero_select_root, true)
 	show_pause(self, false)
 	show_death(self, false)
 
+	refresh_hero_select_visuals(self)
 	refresh_hp(self)
 	refresh_xp(self)
 	refresh_timer(self)
 	refresh_kills(self)
 	resize_overlays(self)
-	print("GUI ready with Skill Tree, XP System, and Upgrades")
+	print("GUI ready with Hero Select, Skill Tree, Boss Bars, and Upgrades")
 end
 
 function update(self, dt)
 	resize_overlays(self)
 	refresh_hp(self)
 	refresh_xp(self)
+	refresh_boss_bars(self, dt)
 
 	if self.input_cooldown and self.input_cooldown > 0 then
 		self.input_cooldown = self.input_cooldown - dt
+	end
+
+	if self.boss_warn_timer and self.boss_warn_timer > 0 then
+		self.boss_warn_timer = self.boss_warn_timer - dt
+		local pulse = 0.5 + 0.5 * math.sin((os.clock() or 0) * 10.0)
+		local s = 1.0 + 0.04 * pulse
+		gui.set_scale(self.boss_warning_root, vmath.vector3(s, s, 1.0))
+		if not self.boss_warn_is_victory then
+			gui.set_color(self.boss_warning_root, vmath.vector3(1.0, 0.72 + 0.28 * pulse, 0.72 + 0.28 * pulse))
+		else
+			gui.set_color(self.boss_warning_root, vmath.vector3(0.75 + 0.25 * pulse, 1.0, 0.80 + 0.20 * pulse))
+		end
+		if self.boss_warn_timer <= 0 then
+			gui.set_enabled(self.boss_warning_root, false)
+			gui.set_scale(self.boss_warning_root, vmath.vector3(1, 1, 1))
+		end
 	end
 
 	if game_state.is_running() then
@@ -507,12 +687,72 @@ function on_message(self, message_id, message)
 		return
 	end
 
+	if message_id == hash("boss_warning") then
+		show_boss_banner(self, "BOSS INCOMING: " .. tostring(message.title or "MINI-BOSS"), message.duration or 3.5, false)
+		return
+	end
+
+	if message_id == hash("boss_defeated") then
+		show_boss_banner(self, "BOSS DEFEATED: " .. tostring(message.name or "MINI-BOSS") .. "!", 2.4, true)
+		return
+	end
+
 	if message_id == hash("set_pause") then
 		set_paused(self, message.paused)
 	end
 end
 
 function on_input(self, action_id, action)
+	-- 0. Hero Select Screen (blocks gameplay until confirmed)
+	if game_state.selecting_hero then
+		if action.pressed then
+			if action_id == hash("confirm") then
+				confirm_hero_selection(self)
+				return true
+			elseif action_id == hash("select_1") then
+				select_hero_card(self, heroes_data.ORDER[1])
+				return true
+			elseif action_id == hash("select_2") then
+				select_hero_card(self, heroes_data.ORDER[2])
+				return true
+			elseif action_id == hash("select_3") then
+				select_hero_card(self, heroes_data.ORDER[3])
+				return true
+			elseif action_id == hash("select_4") then
+				select_hero_card(self, heroes_data.ORDER[4])
+				return true
+			elseif action_id == hash("touch") then
+				if gui.pick_node(self.hero_play_btn, action.x, action.y)
+					or gui.pick_node(self.hero_play_label, action.x, action.y) then
+					confirm_hero_selection(self)
+					return true
+				end
+				for _, slot in ipairs(self.hero_cards) do
+					if gui.pick_node(slot.box, action.x, action.y)
+						or gui.pick_node(slot.portrait_bg, action.x, action.y)
+						or gui.pick_node(slot.sprite, action.x, action.y)
+						or gui.pick_node(slot.name, action.x, action.y)
+						or gui.pick_node(slot.stats, action.x, action.y) then
+						if self.selected_hero_id == slot.id then
+							-- Clicking already-selected hero twice launches immediately
+							local now = os.clock() or 0
+							if self.last_hero_click_time and (now - self.last_hero_click_time) < 0.4 then
+								confirm_hero_selection(self)
+								return true
+							end
+							self.last_hero_click_time = now
+						else
+							self.last_hero_click_time = os.clock() or 0
+							select_hero_card(self, slot.id)
+						end
+						return true
+					end
+				end
+			end
+		end
+		return true
+	end
+
 	if action_id == hash("pause_toggle") and action.pressed then
 		if not game_state.dead and not self.upgrade_showing and not self.skill_tree_showing then
 			set_paused(self, not game_state.paused)

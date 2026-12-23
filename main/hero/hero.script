@@ -7,7 +7,7 @@ local MOVE_SPEED = 160
 local MAX_HERO_SPEED = 230
 local STOP_DISTANCE = 2
 local MAX_WEAPON_LEVEL = 5
-local MAX_WEAPON_COUNT = 6
+local MAX_WEAPON_COUNT = 7
 local START_WEAPON_COUNT = 2
 local MAX_HEALTH = 100
 
@@ -190,12 +190,7 @@ function init(self)
 	go.set("#frost_wave_3", "tint.w", 0)
 
 	game_state.reset()
-	game_state.set_health(MAX_HEALTH, MAX_HEALTH)
-
-	for _ = 1, START_WEAPON_COUNT do
-		spawn_weapon(self)
-	end
-
+	sprite.play_flipbook("#sprite", hash(game_state.get_hero().sprite))
 	notify_health()
 end
 
@@ -271,7 +266,7 @@ function update(self, dt)
 				sprite.set_hflip("#sprite", false)
 			end
 			local raw_speed = (self.move_speed or MOVE_SPEED) * (game_state.swift_speed_mult or 1.0)
-			local hero_speed = math.min(MAX_HERO_SPEED, raw_speed)
+			local hero_speed = math.min(game_state.hero_max_speed or MAX_HERO_SPEED, raw_speed)
 			local step = hero_speed * dt
 			local current = go.get_position()
 			local next_pos = clamp_to_arena(current + direction * step)
@@ -297,7 +292,7 @@ function update(self, dt)
 					sprite.set_hflip("#sprite", false)
 				end
 				local raw_speed = (self.move_speed or MOVE_SPEED) * (game_state.swift_speed_mult or 1.0)
-				local hero_speed = math.min(MAX_HERO_SPEED, raw_speed)
+				local hero_speed = math.min(game_state.hero_max_speed or MAX_HERO_SPEED, raw_speed)
 				local step = hero_speed * dt
 				if step > distance then
 					step = distance
@@ -405,9 +400,10 @@ function update(self, dt)
 	end
 
 	-- Balanced combat ticking
+	local cd_mult = game_state.skill_cd_mult or 1.0
 	if active_stats then
 		local active_r = active_stats.radius + rad_bonus
-		local cooldown = math.max(0.30, active_stats.cooldown * tick_boost)
+		local cooldown = math.max(0.26, active_stats.cooldown * tick_boost * cd_mult)
 
 		self.aura_timer = (self.aura_timer or cooldown) - dt
 		if self.aura_timer <= 0 then
@@ -441,11 +437,11 @@ function update(self, dt)
 	local thunder_stats = skills_data.get_stats("thunderstorm", game_state.thunder_level or 0)
 
 	if light_stats then
-		self.lightning_timer = (self.lightning_timer or light_stats.cooldown) - dt
+		local light_cd = math.max(0.65, light_stats.cooldown * cd_mult)
+		self.lightning_timer = (self.lightning_timer or light_cd) - dt
 		if self.lightning_timer <= 0 then
-			self.lightning_timer = light_stats.cooldown
+			self.lightning_timer = light_cd
 			local hpos = go.get_position()
-			local strike_dmg = light_stats.damage
 			local chain_count = chain_stats and chain_stats.extra_targets or 0
 
 			local targets = {}
@@ -460,13 +456,59 @@ function update(self, dt)
 			table.sort(targets, function(a, b) return a.dist < b.dist end)
 
 			if #targets > 0 and targets[1].dist <= light_stats.range then
-				msg.post(targets[1].id, "weapon_hit", { damage = strike_dmg, source_pos = hpos, is_crit = true })
-				sound_manager.play_slash()
+				local primary = targets[1]
+				local strike_dmg, is_crit = game_state.roll_crit(light_stats.damage)
+				msg.post(primary.id, "weapon_hit", { damage = strike_dmg, source_pos = hpos, is_crit = is_crit })
+				sound_manager.play_lightning()
+
+				-- Primary vertical sky bolt + impact ring
+				msg.post("/controller", "spawn_lightning_fx", {
+					kind = "bolt",
+					position = primary.pos,
+					r = 0.65,
+					g = 1.55,
+					b = 2.35,
+					scale_mult = is_crit and 1.25 or 1.0,
+				})
+				msg.post("/controller", "spawn_lightning_fx", {
+					kind = "ring",
+					position = primary.pos,
+					r = 0.65,
+					g = 1.55,
+					b = 2.35,
+					scale_mult = is_crit and 1.15 or 0.85,
+				})
+
+				-- Subtle micro-shake on lightning impact
+				self.shake_duration = 0.10
+				self.shake_time = math.max(self.shake_time or 0, 0.08)
+				self.shake_intensity = math.max(self.shake_intensity or 0, 1.8)
 
 				if chain_stats and chain_count > 0 and #targets > 1 then
-					local chain_dmg = math.floor(strike_dmg * chain_stats.damage_mult + 0.5)
+					local base_chain_dmg = math.floor(light_stats.damage * chain_stats.damage_mult + 0.5)
+					local prev_pos = primary.pos
 					for i = 2, math.min(#targets, 1 + chain_count) do
-						msg.post(targets[i].id, "weapon_hit", { damage = chain_dmg, source_pos = hpos })
+						local nxt = targets[i]
+						local cdmg, ccrit = game_state.roll_crit(base_chain_dmg)
+						msg.post(nxt.id, "weapon_hit", { damage = cdmg, source_pos = prev_pos, is_crit = ccrit })
+						msg.post("/controller", "spawn_lightning_fx", {
+							kind = "arc",
+							from = prev_pos,
+							to = nxt.pos,
+							r = 0.55,
+							g = 1.45,
+							b = 2.45,
+							scale_mult = 0.9,
+						})
+						msg.post("/controller", "spawn_lightning_fx", {
+							kind = "ring",
+							position = nxt.pos,
+							r = 0.55,
+							g = 1.45,
+							b = 2.45,
+							scale_mult = 0.65,
+						})
+						prev_pos = nxt.pos
 					end
 				end
 			end
@@ -474,25 +516,52 @@ function update(self, dt)
 	end
 
 	if thunder_stats then
-		self.thunder_timer = (self.thunder_timer or thunder_stats.cooldown) - dt
+		local thunder_cd = math.max(1.0, thunder_stats.cooldown * cd_mult)
+		self.thunder_timer = (self.thunder_timer or thunder_cd) - dt
 		if self.thunder_timer <= 0 then
-			self.thunder_timer = thunder_stats.cooldown
+			self.thunder_timer = thunder_cd
 			local hpos = go.get_position()
 			local targets = {}
 			game_state.for_each_enemy(function(enemy_id)
 				local ok, epos = pcall(go.get_position, enemy_id)
 				if ok and epos then
-					table.insert(targets, enemy_id)
+					table.insert(targets, { id = enemy_id, pos = epos })
 				end
 			end)
 
+			local hit_any = false
 			for _ = 1, math.min(thunder_stats.bolts, #targets) do
 				if #targets > 0 then
 					local idx = math.random(1, #targets)
-					local tid = targets[idx]
-					msg.post(tid, "weapon_hit", { damage = thunder_stats.damage, source_pos = hpos, is_crit = true })
+					local tgt = targets[idx]
+					local tdmg, tcrit = game_state.roll_crit(thunder_stats.damage)
+					msg.post(tgt.id, "weapon_hit", { damage = tdmg, source_pos = hpos, is_crit = tcrit })
+					msg.post("/controller", "spawn_lightning_fx", {
+						kind = "bolt",
+						position = tgt.pos,
+						r = 1.45,
+						g = 0.75,
+						b = 2.40,
+						scale_mult = 1.25,
+					})
+					msg.post("/controller", "spawn_lightning_fx", {
+						kind = "ring",
+						position = tgt.pos,
+						r = 1.45,
+						g = 0.75,
+						b = 2.40,
+						scale_mult = 1.25,
+					})
 					table.remove(targets, idx)
+					hit_any = true
 				end
+			end
+
+			if hit_any then
+				sound_manager.play_lightning()
+				self.shake_duration = 0.16
+				self.shake_time = math.max(self.shake_time or 0, 0.14)
+				self.shake_intensity = math.max(self.shake_intensity or 0, 2.8)
 			end
 		end
 	end
@@ -515,6 +584,30 @@ function update(self, dt)
 end
 
 function on_message(self, message_id, message)
+	if message_id == hash("hero_selected") then
+		local h = game_state.apply_hero(message.hero_id)
+		sprite.play_flipbook("#sprite", hash(h.sprite))
+		self.move_speed = h.move_speed
+
+		for _, wid in ipairs(self.weapon_ids) do
+			pcall(go.delete, wid)
+		end
+		self.weapon_ids = {}
+
+		local count = h.start_swords or START_WEAPON_COUNT
+		for _ = 1, count do
+			spawn_weapon(self)
+		end
+
+		if h.starting_skill == "lightning" then
+			self.lightning_timer = 0.6
+		end
+
+		notify_health()
+		print("HERO SELECTED: " .. tostring(h.name) .. " (" .. tostring(count) .. " blades)")
+		return
+	end
+
 	if message_id == hash("contact_point_response") then
 		if not game_state.is_running() then
 			return
@@ -580,7 +673,7 @@ function on_message(self, message_id, message)
 			skill_points = game_state.skill_points,
 		})
 		if leveled then
-			sound_manager.play_chest_open()
+			sound_manager.play_level_up()
 
 			-- Level Up floating text above hero
 			local hpos = go.get_position()
@@ -623,7 +716,8 @@ function on_message(self, message_id, message)
 			end
 		elseif up_id == "move_speed" then
 			local speed_add = (card and card.speed_add) or 12
-			self.move_speed = math.min(196, (self.move_speed or MOVE_SPEED) + speed_add)
+			local max_base = (game_state.hero_base_speed or MOVE_SPEED) + 36
+			self.move_speed = math.min(max_base, (self.move_speed or game_state.hero_base_speed or MOVE_SPEED) + speed_add)
 			print("UPGRADE: move_speed -> " .. tostring(self.move_speed))
 		elseif up_id == "max_hp" then
 			game_state.set_health(game_state.max_health, game_state.max_health)

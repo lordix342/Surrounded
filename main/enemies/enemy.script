@@ -1,4 +1,5 @@
 local game_state = require("main.modules.game_state")
+local heroes_data = require("main.modules.heroes_data")
 local pathfinding = require("main.modules.pathfinding")
 local sound_manager = require("main.modules.sound_manager")
 
@@ -36,18 +37,24 @@ local function apply_enemy_visual(self)
 		self.base_scale = 1.4
 		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
 		self.is_boss = true
+		self.boss_name = heroes_data.BOSS_INFO.boss_death_knight.name
+		self.boss_sprite = heroes_data.BOSS_INFO.boss_death_knight.sprite
 		print("VISUAL APPLIED: boss_death_knight")
 	elseif self.enemy_type == hash("boss_necromancer") then
 		sprite.play_flipbook("#sprite", hash("boss_necromancer"))
 		self.base_scale = 1.35
 		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
 		self.is_boss = true
+		self.boss_name = heroes_data.BOSS_INFO.boss_necromancer.name
+		self.boss_sprite = heroes_data.BOSS_INFO.boss_necromancer.sprite
 		print("VISUAL APPLIED: boss_necromancer")
 	elseif self.enemy_type == hash("boss_hound") then
 		sprite.play_flipbook("#sprite", hash("boss_hound"))
 		self.base_scale = 1.35
 		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
 		self.is_boss = true
+		self.boss_name = heroes_data.BOSS_INFO.boss_hound.name
+		self.boss_sprite = heroes_data.BOSS_INFO.boss_hound.sprite
 		print("VISUAL APPLIED: boss_hound")
 	elseif self.enemy_type == hash("slime") then
 		sprite.play_flipbook("#sprite", hash("enemy_slime"))
@@ -97,10 +104,17 @@ function init(self)
 	go.set_position(pos)
 
 	apply_enemy_visual(self)
+	if self.is_boss then
+		game_state.register_boss(self.id, self.boss_name, self.boss_sprite, self.hp, self.max_hp)
+	end
 end
 
 function final(self)
-	game_state.unregister_enemy(self.id or go.get_id())
+	local eid = self.id or go.get_id()
+	game_state.unregister_enemy(eid)
+	if self.is_boss then
+		game_state.unregister_boss(eid)
+	end
 end
 
 function update(self, dt)
@@ -233,6 +247,9 @@ function on_message(self, message_id, message, sender)
 
 		local dmg = message.damage or 1
 		self.hp = self.hp - dmg
+		if self.is_boss then
+			game_state.update_boss_hp(self.id, self.hp)
+		end
 
 		local my_pos = go.get_position()
 
@@ -276,11 +293,15 @@ function on_message(self, message_id, message, sender)
 			sound_manager.play_enemy_death()
 			msg.post("#collisionobject", "disable")
 			game_state.unregister_enemy(self.id)
+			if self.is_boss then
+				game_state.unregister_boss(self.id)
+			end
 			msg.post("/controller", "enemy_killed", {
 				position = go.get_position(),
 				level = self.enemy_level,
 				enemy_id = self.id,
 				is_boss = self.is_boss or false,
+				boss_name = self.boss_name,
 			})
 			go.animate(".", "scale", go.PLAYBACK_ONCE_FORWARD, vmath.vector3(0, 0, 1), go.EASING_INBACK, 0.14, 0, function()
 				go.delete()

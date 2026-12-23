@@ -1891,5 +1891,1032 @@ nodes {
   inherit_alpha: true
   line_break: true
 }
+nodes {
+  position {
+    x: 480.0
+    y: 528.0
+  }
+  size {
+    x: 480.0
+    y: 48.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_kills"
+  id: "boss_warning_root"
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+  alpha: 0.96
+}
+nodes {
+  size {
+    x: 460.0
+    y: 34.0
+  }
+  color {
+    x: 1.0
+    y: 0.85
+    z: 0.3
+  }
+  type: TYPE_TEXT
+  text: "BOSS INCOMING: HELL HOUND"
+  font: "game_font"
+  id: "boss_warning_label"
+  parent: "boss_warning_root"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 480.0
+    y: 48.0
+  }
+  size {
+    x: 560.0
+    y: 56.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_panel"
+  id: "boss_bar_1_root"
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+  alpha: 0.96
+}
+nodes {
+  position {
+    x: -246.0
+    y: 0.0
+  }
+  size {
+    x: 38.0
+    y: 38.0
+  }
+  type: TYPE_BOX
+  texture: "game/boss_hound"
+  id: "boss_bar_1_icon"
+  parent: "boss_bar_1_root"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -214.0
+    y: 13.0
+  }
+  size {
+    x: 280.0
+    y: 18.0
+  }
+  color {
+    x: 1.0
+    y: 0.45
+    z: 0.35
+  }
+  type: TYPE_TEXT
+  text: "HELL HOUND"
+  font: "game_font_small"
+  pivot: PIVOT_W
+  id: "boss_bar_1_name"
+  parent: "boss_bar_1_root"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 262.0
+    y: 13.0
+  }
+  size {
+    x: 180.0
+    y: 18.0
+  }
+  color {
+    x: 1.0
+    y: 0.92
+    z: 0.85
+  }
+  type: TYPE_TEXT
+  text: "110 / 110"
+  font: "game_font_small"
+  pivot: PIVOT_E
+  id: "boss_bar_1_hp_text"
+  parent: "boss_bar_1_root"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 24.0
+    y: -10.0
+  }
+  size {
+    x: 476.0
+    y: 16.0
+  }
+  color {
+    x: 0.12
+    y: 0.07
+    z: 0.09
+  }
+  type: TYPE_BOX
+  id: "boss_bar_1_bg"
+  parent: "boss_bar_1_root"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -238.0
+  }
+  size {
+    x: 476.0
+    y: 16.0
+  }
+  color {
+    x: 1.0
+    y: 0.84
+    z: 0.42
+  }
+  type: TYPE_BOX
+  pivot: PIVOT_W
+  id: "boss_bar_1_trail"
+  parent: "boss_bar_1_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -238.0
+  }
+  size {
+    x: 476.0
+    y: 16.0
+  }
+  color {
+    x: 0.88
+    y: 0.15
+    z: 0.22
+  }
+  type: TYPE_BOX
+  pivot: PIVOT_W
+  id: "boss_bar_1_fill"
+  parent: "boss_bar_1_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 480.0
+    y: 110.0
+  }
+  size {
+    x: 560.0
+    y: 56.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_panel"
+  id: "boss_bar_2_root"
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+  alpha: 0.96
+}
+nodes {
+  position {
+    x: -246.0
+    y: 0.0
+  }
+  size {
+    x: 38.0
+    y: 38.0
+  }
+  type: TYPE_BOX
+  texture: "game/boss_necromancer"
+  id: "boss_bar_2_icon"
+  parent: "boss_bar_2_root"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -214.0
+    y: 13.0
+  }
+  size {
+    x: 280.0
+    y: 18.0
+  }
+  color {
+    x: 1.0
+    y: 0.45
+    z: 0.35
+  }
+  type: TYPE_TEXT
+  text: "NECROMANCER"
+  font: "game_font_small"
+  pivot: PIVOT_W
+  id: "boss_bar_2_name"
+  parent: "boss_bar_2_root"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 262.0
+    y: 13.0
+  }
+  size {
+    x: 180.0
+    y: 18.0
+  }
+  color {
+    x: 1.0
+    y: 0.92
+    z: 0.85
+  }
+  type: TYPE_TEXT
+  text: "240 / 240"
+  font: "game_font_small"
+  pivot: PIVOT_E
+  id: "boss_bar_2_hp_text"
+  parent: "boss_bar_2_root"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 24.0
+    y: -10.0
+  }
+  size {
+    x: 476.0
+    y: 16.0
+  }
+  color {
+    x: 0.12
+    y: 0.07
+    z: 0.09
+  }
+  type: TYPE_BOX
+  id: "boss_bar_2_bg"
+  parent: "boss_bar_2_root"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -238.0
+  }
+  size {
+    x: 476.0
+    y: 16.0
+  }
+  color {
+    x: 1.0
+    y: 0.84
+    z: 0.42
+  }
+  type: TYPE_BOX
+  pivot: PIVOT_W
+  id: "boss_bar_2_trail"
+  parent: "boss_bar_2_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -238.0
+  }
+  size {
+    x: 476.0
+    y: 16.0
+  }
+  color {
+    x: 0.88
+    y: 0.15
+    z: 0.22
+  }
+  type: TYPE_BOX
+  pivot: PIVOT_W
+  id: "boss_bar_2_fill"
+  parent: "boss_bar_2_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 480.0
+    y: 320.0
+  }
+  size {
+    x: 3840.0
+    y: 2560.0
+  }
+  color {
+    x: 0.02
+    y: 0.02
+    z: 0.05
+  }
+  type: TYPE_BOX
+  id: "hero_select_root"
+  alpha: 0.94
+}
+nodes {
+  size {
+    x: 920.0
+    y: 560.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_panel"
+  id: "hero_panel"
+  parent: "hero_select_root"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+}
+nodes {
+  position {
+    y: 224.0
+  }
+  size {
+    x: 560.0
+    y: 56.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_header"
+  id: "hero_header"
+  parent: "hero_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+}
+nodes {
+  size {
+    x: 520.0
+    y: 38.0
+  }
+  color {
+    x: 1.0
+    y: 0.88
+    z: 0.35
+  }
+  type: TYPE_TEXT
+  text: "CHOOSE YOUR HERO"
+  font: "game_font_large"
+  id: "hero_title"
+  parent: "hero_header"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: 178.0
+  }
+  size {
+    x: 780.0
+    y: 24.0
+  }
+  color {
+    x: 0.78
+    y: 0.84
+    z: 0.94
+  }
+  type: TYPE_TEXT
+  text: "Click a hero or press 1-4   |   Press Enter or PLAY to begin"
+  font: "game_font_small"
+  id: "hero_subtitle"
+  parent: "hero_panel"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -330.0
+    y: 18.0
+  }
+  size {
+    x: 204.0
+    y: 294.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_card"
+  id: "hero_card_1_box"
+  parent: "hero_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+}
+nodes {
+  position {
+    y: 80.0
+  }
+  size {
+    x: 84.0
+    y: 84.0
+  }
+  color {
+    x: 0.08
+    y: 0.1
+    z: 0.15
+  }
+  type: TYPE_BOX
+  id: "hero_card_1_portrait_bg"
+  parent: "hero_card_1_box"
+  inherit_alpha: true
+}
+nodes {
+  size {
+    x: 64.0
+    y: 64.0
+  }
+  type: TYPE_BOX
+  texture: "game/hero_paladin"
+  id: "hero_card_1_sprite"
+  parent: "hero_card_1_portrait_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: 20.0
+  }
+  size {
+    x: 184.0
+    y: 24.0
+  }
+  color {
+    x: 1.0
+    y: 0.9
+    z: 0.45
+  }
+  type: TYPE_TEXT
+  text: "PALADIN"
+  font: "game_font"
+  id: "hero_card_1_name"
+  parent: "hero_card_1_box"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: 0.0
+  }
+  size {
+    x: 184.0
+    y: 18.0
+  }
+  color {
+    x: 0.65
+    y: 0.78
+    z: 0.92
+  }
+  type: TYPE_TEXT
+  text: "Iron Bulwark"
+  font: "game_font_small"
+  id: "hero_card_1_role"
+  parent: "hero_card_1_box"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -66.0
+  }
+  size {
+    x: 176.0
+    y: 108.0
+  }
+  color {
+    x: 0.92
+    y: 0.94
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "HP: 135\nSPD: 155"
+  font: "game_font_small"
+  id: "hero_card_1_stats"
+  parent: "hero_card_1_box"
+  inherit_alpha: true
+  line_break: true
+}
+nodes {
+  position {
+    y: -128.0
+  }
+  size {
+    x: 120.0
+    y: 18.0
+  }
+  color {
+    x: 0.65
+    y: 0.7
+    z: 0.8
+  }
+  type: TYPE_TEXT
+  text: "[1]"
+  font: "game_font_small"
+  id: "hero_card_1_key"
+  parent: "hero_card_1_box"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -110.0
+    y: 18.0
+  }
+  size {
+    x: 204.0
+    y: 294.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_card"
+  id: "hero_card_2_box"
+  parent: "hero_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+}
+nodes {
+  position {
+    y: 80.0
+  }
+  size {
+    x: 84.0
+    y: 84.0
+  }
+  color {
+    x: 0.08
+    y: 0.1
+    z: 0.15
+  }
+  type: TYPE_BOX
+  id: "hero_card_2_portrait_bg"
+  parent: "hero_card_2_box"
+  inherit_alpha: true
+}
+nodes {
+  size {
+    x: 64.0
+    y: 64.0
+  }
+  type: TYPE_BOX
+  texture: "game/hero_rogue"
+  id: "hero_card_2_sprite"
+  parent: "hero_card_2_portrait_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: 20.0
+  }
+  size {
+    x: 184.0
+    y: 24.0
+  }
+  color {
+    x: 0.4
+    y: 0.95
+    z: 0.9
+  }
+  type: TYPE_TEXT
+  text: "ROGUE"
+  font: "game_font"
+  id: "hero_card_2_name"
+  parent: "hero_card_2_box"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: 0.0
+  }
+  size {
+    x: 184.0
+    y: 18.0
+  }
+  color {
+    x: 0.65
+    y: 0.78
+    z: 0.92
+  }
+  type: TYPE_TEXT
+  text: "Shadow Blade"
+  font: "game_font_small"
+  id: "hero_card_2_role"
+  parent: "hero_card_2_box"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -66.0
+  }
+  size {
+    x: 176.0
+    y: 108.0
+  }
+  color {
+    x: 0.92
+    y: 0.94
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "HP: 90\nSPD: 185"
+  font: "game_font_small"
+  id: "hero_card_2_stats"
+  parent: "hero_card_2_box"
+  inherit_alpha: true
+  line_break: true
+}
+nodes {
+  position {
+    y: -128.0
+  }
+  size {
+    x: 120.0
+    y: 18.0
+  }
+  color {
+    x: 0.65
+    y: 0.7
+    z: 0.8
+  }
+  type: TYPE_TEXT
+  text: "[2]"
+  font: "game_font_small"
+  id: "hero_card_2_key"
+  parent: "hero_card_2_box"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 110.0
+    y: 18.0
+  }
+  size {
+    x: 204.0
+    y: 294.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_card"
+  id: "hero_card_3_box"
+  parent: "hero_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+}
+nodes {
+  position {
+    y: 80.0
+  }
+  size {
+    x: 84.0
+    y: 84.0
+  }
+  color {
+    x: 0.08
+    y: 0.1
+    z: 0.15
+  }
+  type: TYPE_BOX
+  id: "hero_card_3_portrait_bg"
+  parent: "hero_card_3_box"
+  inherit_alpha: true
+}
+nodes {
+  size {
+    x: 64.0
+    y: 64.0
+  }
+  type: TYPE_BOX
+  texture: "game/hero_mage"
+  id: "hero_card_3_sprite"
+  parent: "hero_card_3_portrait_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: 20.0
+  }
+  size {
+    x: 184.0
+    y: 24.0
+  }
+  color {
+    x: 0.78
+    y: 0.55
+    z: 1.0
+  }
+  type: TYPE_TEXT
+  text: "MAGE"
+  font: "game_font"
+  id: "hero_card_3_name"
+  parent: "hero_card_3_box"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: 0.0
+  }
+  size {
+    x: 184.0
+    y: 18.0
+  }
+  color {
+    x: 0.65
+    y: 0.78
+    z: 0.92
+  }
+  type: TYPE_TEXT
+  text: "Storm Caller"
+  font: "game_font_small"
+  id: "hero_card_3_role"
+  parent: "hero_card_3_box"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -66.0
+  }
+  size {
+    x: 176.0
+    y: 108.0
+  }
+  color {
+    x: 0.92
+    y: 0.94
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "HP: 95\nSPD: 160"
+  font: "game_font_small"
+  id: "hero_card_3_stats"
+  parent: "hero_card_3_box"
+  inherit_alpha: true
+  line_break: true
+}
+nodes {
+  position {
+    y: -128.0
+  }
+  size {
+    x: 120.0
+    y: 18.0
+  }
+  color {
+    x: 0.65
+    y: 0.7
+    z: 0.8
+  }
+  type: TYPE_TEXT
+  text: "[3]"
+  font: "game_font_small"
+  id: "hero_card_3_key"
+  parent: "hero_card_3_box"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 330.0
+    y: 18.0
+  }
+  size {
+    x: 204.0
+    y: 294.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_card"
+  id: "hero_card_4_box"
+  parent: "hero_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+}
+nodes {
+  position {
+    y: 80.0
+  }
+  size {
+    x: 84.0
+    y: 84.0
+  }
+  color {
+    x: 0.08
+    y: 0.1
+    z: 0.15
+  }
+  type: TYPE_BOX
+  id: "hero_card_4_portrait_bg"
+  parent: "hero_card_4_box"
+  inherit_alpha: true
+}
+nodes {
+  size {
+    x: 64.0
+    y: 64.0
+  }
+  type: TYPE_BOX
+  texture: "game/hero_barbarian"
+  id: "hero_card_4_sprite"
+  parent: "hero_card_4_portrait_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: 20.0
+  }
+  size {
+    x: 184.0
+    y: 24.0
+  }
+  color {
+    x: 1.0
+    y: 0.5
+    z: 0.32
+  }
+  type: TYPE_TEXT
+  text: "BARBARIAN"
+  font: "game_font"
+  id: "hero_card_4_name"
+  parent: "hero_card_4_box"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: 0.0
+  }
+  size {
+    x: 184.0
+    y: 18.0
+  }
+  color {
+    x: 0.65
+    y: 0.78
+    z: 0.92
+  }
+  type: TYPE_TEXT
+  text: "Warlord"
+  font: "game_font_small"
+  id: "hero_card_4_role"
+  parent: "hero_card_4_box"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -66.0
+  }
+  size {
+    x: 176.0
+    y: 108.0
+  }
+  color {
+    x: 0.92
+    y: 0.94
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "HP: 120\nSPD: 158"
+  font: "game_font_small"
+  id: "hero_card_4_stats"
+  parent: "hero_card_4_box"
+  inherit_alpha: true
+  line_break: true
+}
+nodes {
+  position {
+    y: -128.0
+  }
+  size {
+    x: 120.0
+    y: 18.0
+  }
+  color {
+    x: 0.65
+    y: 0.7
+    z: 0.8
+  }
+  type: TYPE_TEXT
+  text: "[4]"
+  font: "game_font_small"
+  id: "hero_card_4_key"
+  parent: "hero_card_4_box"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -162.0
+  }
+  size {
+    x: 820.0
+    y: 26.0
+  }
+  color {
+    x: 1.0
+    y: 0.86
+    z: 0.35
+  }
+  type: TYPE_TEXT
+  text: "PALADIN: +35 HP  |  +6 Knockback"
+  font: "game_font"
+  id: "hero_passive_label"
+  parent: "hero_panel"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -216.0
+  }
+  size {
+    x: 260.0
+    y: 52.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_green"
+  id: "hero_play_btn"
+  parent: "hero_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 240.0
+    y: 42.0
+  }
+  type: TYPE_TEXT
+  text: "PLAY"
+  font: "game_font_large"
+  id: "hero_play_label"
+  parent: "hero_play_btn"
+  inherit_alpha: true
+}
 material: "/builtins/materials/gui.material"
 adjust_reference: ADJUST_REFERENCE_PARENT

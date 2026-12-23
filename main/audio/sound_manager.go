@@ -43,3 +43,30 @@ embedded_components {
   "gain: 0.95\n"
   ""
 }
+embedded_components {
+  id: "sound_lightning"
+  type: "sound"
+  data: "sound: \"/assets/music/lightning.wav\"\n"
+  "looping: 0\n"
+  "group: \"master\"\n"
+  "gain: 0.72\n"
+  ""
+}
+embedded_components {
+  id: "sound_level_up"
+  type: "sound"
+  data: "sound: \"/assets/music/level_up.wav\"\n"
+  "looping: 0\n"
+  "group: \"master\"\n"
+  "gain: 0.85\n"
+  ""
+}
+embedded_components {
+  id: "sound_boss_warning"
+  type: "sound"
+  data: "sound: \"/assets/music/boss_warning.wav\"\n"
+  "looping: 0\n"
+  "group: \"master\"\n"
+  "gain: 0.90\n"
+  ""
+}
