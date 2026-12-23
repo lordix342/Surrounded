@@ -2,6 +2,7 @@ local game_state = require("main.modules.game_state")
 local heroes_data = require("main.modules.heroes_data")
 local skills_data = require("main.modules.skills_data")
 local upgrades_data = require("main.modules.upgrades_data")
+local meta_progression = require("main.modules.meta_progression")
 local sound_manager = require("main.modules.sound_manager")
 
 local UPGRADE_CATALOG = upgrades_data.CATALOG
@@ -49,14 +50,80 @@ local function refresh_xp(self)
 	end
 end
 
+local function format_mmss(seconds)
+	local s = math.max(0, math.floor(seconds or 0))
+	return string.format("%02d:%02d", math.floor(s / 60), s % 60)
+end
+
 local function refresh_timer(self)
-	local mins = math.floor(self.elapsed_time / 60)
-	local secs = math.floor(self.elapsed_time % 60)
-	gui.set_text(self.timer_label, string.format("%02d:%02d", mins, secs))
+	gui.set_text(self.timer_label, format_mmss(self.elapsed_time))
+	game_state.run_time = self.elapsed_time
 end
 
 local function refresh_kills(self)
 	gui.set_text(self.kills_label, string.format("KILLS: %d", self.kills))
+end
+
+local function refresh_gold_hud(self)
+	if self.gold_hud_label then
+		gui.set_text(self.gold_hud_label, string.format("%d G", math.floor(game_state.run_gold or 0)))
+	end
+end
+
+local function refresh_mute_btn(self)
+	if not self.mute_btn or not self.mute_btn_label then
+		return
+	end
+	if sound_manager.is_muted() then
+		gui.set_text(self.mute_btn_label, "MUTED")
+		gui.set_color(self.mute_btn_label, vmath.vector3(1.0, 0.42, 0.42))
+		gui.set_color(self.mute_btn, vmath.vector3(0.75, 0.55, 0.55))
+	else
+		gui.set_text(self.mute_btn_label, "SFX: ON")
+		gui.set_color(self.mute_btn_label, vmath.vector3(0.55, 1.0, 0.65))
+		gui.set_color(self.mute_btn, vmath.vector3(1.0, 1.0, 1.0))
+	end
+end
+
+local function refresh_shop_visuals(self)
+	local gold = meta_progression.get_gold()
+	if self.shop_gold_label then
+		gui.set_text(self.shop_gold_label, string.format("GOLD: %d", gold))
+	end
+	if self.hero_shop_label then
+		gui.set_text(self.hero_shop_label, string.format("SHOP [%d G]", gold))
+	end
+
+	for _, row in ipairs(self.shop_rows or {}) do
+		local def = meta_progression.UPGRADES[row.id]
+		local lvl = meta_progression.get_upgrade_level(row.id)
+		local can, cost_or_reason = meta_progression.can_buy_upgrade(row.id)
+		gui.set_text(row.title, string.format("%s  (Lv %d/%d)", def.title, lvl, def.max_level))
+		gui.set_text(row.desc, def.desc)
+		if cost_or_reason == "MAX" then
+			gui.set_text(row.btn_label, "MAX")
+			gui.set_color(row.btn, vmath.vector3(0.42, 0.72, 0.52))
+		elseif can then
+			gui.set_text(row.btn_label, string.format("BUY (%d G)", cost_or_reason))
+			gui.set_color(row.btn, vmath.vector3(1.0, 1.0, 1.0))
+		else
+			gui.set_text(row.btn_label, string.format("NEED %d G", cost_or_reason == "NEED_GOLD" and meta_progression.get_upgrade_cost(row.id) or 0))
+			gui.set_color(row.btn, vmath.vector3(0.42, 0.42, 0.48))
+		end
+	end
+end
+
+local function open_shop(self)
+	self.shop_showing = true
+	refresh_shop_visuals(self)
+	gui.set_enabled(self.shop_root, true)
+	sound_manager.play_chest_open()
+end
+
+local function close_shop(self)
+	self.shop_showing = false
+	gui.set_enabled(self.shop_root, false)
+	refresh_shop_visuals(self)
 end
 
 local function show_pause(self, visible)
@@ -76,6 +143,29 @@ local function show_death(self, visible)
 		gui.set_enabled(self.boss_bars[2].root, false)
 		self.upgrade_showing = false
 		self.skill_tree_showing = false
+
+		if not game_state.run_finalized then
+			game_state.run_finalized = true
+			local res = meta_progression.finalize_run({
+				time = self.elapsed_time,
+				kills = self.kills,
+				gold = game_state.run_gold,
+			})
+			local hero_name = game_state.get_hero().name
+			local time_tag = res.is_new_best_time and " [NEW BEST!]" or ""
+			local kill_tag = res.is_new_best_kills and " [NEW BEST!]" or ""
+			local lines = {
+				string.format("Hero: %s   (Best: %s / %d kills)", hero_name, format_mmss(res.best_time), res.best_kills),
+				string.format("Time Survived: %s%s", format_mmss(self.elapsed_time), time_tag),
+				string.format("Enemies Slain: %d%s", math.floor(self.kills or 0), kill_tag),
+				string.format("Mini-Bosses Slain: %d", math.floor(game_state.run_bosses_killed or 0)),
+				string.format("Damage Dealt: %d", math.floor(game_state.run_damage_dealt or 0)),
+				string.format("Gold Earned: +%d G", math.floor(game_state.run_gold or 0)),
+				string.format("Banked Gold: %d G", math.floor(res.total_gold or 0)),
+			}
+			gui.set_text(self.death_stats, table.concat(lines, "\n"))
+			refresh_shop_visuals(self)
+		end
 	end
 end
 
@@ -94,16 +184,33 @@ end
 local function refresh_hero_select_visuals(self)
 	local selected_id = self.selected_hero_id or heroes_data.DEFAULT_HERO
 	local selected = heroes_data.get(selected_id)
+	local meta = meta_progression.get_bonuses()
 
 	for i, slot in ipairs(self.hero_cards) do
 		local h = heroes_data.get(slot.id)
 		local is_sel = (slot.id == selected_id)
 		local ac = h.accent or { 1.0, 0.85, 0.35 }
+		local hp_val = h.max_hp + meta.max_hp
+		local spd_val = h.move_speed + meta.speed
+		local dmg_val = h.weapon_damage_bonus + meta.damage
+		local crit_pct = math.floor((h.crit_chance or 0) * 100 + 0.5)
+		local extra_line
+		if h.starting_skill == "lightning" then
+			extra_line = string.format("CD: %d%%", math.floor(h.skill_cd_mult * 100 + 0.5))
+		elseif (h.starting_dagger_level or 0) > 0 then
+			extra_line = "DAGGERS: LV1"
+		elseif h.weapon_radius_mult and h.weapon_radius_mult > 1.0 then
+			extra_line = string.format("REACH: %d%%", math.floor(h.weapon_radius_mult * 100 + 0.5))
+		else
+			extra_line = string.format("KB: +%d", h.knockback_bonus or 0)
+		end
+		local stats_str = string.format("HP: %d\nSPD: %d\nDMG: +%d\nCRIT: %d%%\nBLADES: %d\n%s",
+			hp_val, spd_val, dmg_val, crit_pct, h.start_swords, extra_line)
 
 		gui.play_flipbook(slot.sprite, hash(h.sprite))
 		gui.set_text(slot.name, h.name)
 		gui.set_text(slot.role, h.role)
-		gui.set_text(slot.stats, h.stats_text)
+		gui.set_text(slot.stats, stats_str)
 		gui.set_text(slot.key, string.format("[%d]", i))
 
 		if is_sel then
@@ -115,6 +222,15 @@ local function refresh_hero_select_visuals(self)
 			gui.set_color(slot.box, vmath.vector3(0.68, 0.70, 0.78))
 			gui.set_color(slot.portrait_bg, vmath.vector3(0.08, 0.10, 0.15))
 		end
+	end
+
+	local saved = meta_progression.get_data()
+	local best_str = string.format("BEST: %s  |  %d KILLS  |  GOLD: %d", format_mmss(saved.best_time), math.floor(saved.best_kills or 0), math.floor(saved.gold or 0))
+	if self.hero_subtitle then
+		gui.set_text(self.hero_subtitle, best_str .. "   (Keys 1-4 / Enter)")
+	end
+	if self.hero_shop_label then
+		gui.set_text(self.hero_shop_label, string.format("SHOP [%d G]", math.floor(saved.gold or 0)))
 	end
 
 	gui.set_text(self.hero_passive_label, string.format("%s:  %s", selected.name, selected.passive))
@@ -137,8 +253,11 @@ local function confirm_hero_selection(self)
 	game_state.start_run()
 
 	gui.set_enabled(self.hero_select_root, false)
+	gui.set_enabled(self.shop_root, false)
+	self.shop_showing = false
 	gui.set_enabled(self.pause_btn, true)
 	gui.set_enabled(self.skills_hud_btn, true)
+	gui.set_enabled(self.gold_hud_bg, true)
 	gui.set_enabled(self.hp_bg, true)
 	gui.set_enabled(self.xp_bg, true)
 
@@ -433,7 +552,7 @@ local function resize_overlays(self)
 		self.last_win_h = win_h
 		local max_dim = math.max(4000, math.max(win_w, win_h) * 4)
 		local overlay_size = vmath.vector3(max_dim, max_dim, 0)
-		local overlays = { self.pause_root, self.death_root, self.upgrade_root, self.skill_tree_root, self.hero_select_root }
+		local overlays = { self.pause_root, self.death_root, self.upgrade_root, self.skill_tree_root, self.hero_select_root, self.shop_root }
 		for _, node in ipairs(overlays) do
 			if node then
 				gui.set_size(node, overlay_size)
@@ -461,21 +580,48 @@ function init(self)
 	self.xp_label = gui.get_node("xp_label")
 	self.timer_label = gui.get_node("timer_label")
 	self.kills_label = gui.get_node("kills_label")
+	self.gold_hud_bg = gui.get_node("gold_hud_bg")
+	self.gold_hud_label = gui.get_node("gold_hud_label")
 	self.skills_hud_btn = gui.get_node("skills_hud_btn")
 	self.skills_hud_label = gui.get_node("skills_hud_label")
 	self.pause_btn = gui.get_node("pause_btn")
+	self.mute_btn = gui.get_node("mute_btn")
+	self.mute_btn_label = gui.get_node("mute_btn_label")
 
 	-- Modals
 	self.pause_root = gui.get_node("pause_root")
 	self.resume_btn = gui.get_node("resume_btn")
 	self.death_root = gui.get_node("death_root")
+	self.death_stats = gui.get_node("death_stats")
+	self.death_shop_btn = gui.get_node("death_shop_btn")
+	self.death_shop_label = gui.get_node("death_shop_label")
 	self.retry_btn = gui.get_node("retry_btn")
 	self.upgrade_root = gui.get_node("upgrade_root")
 	self.skill_tree_root = gui.get_node("skill_tree_root")
 	self.hero_select_root = gui.get_node("hero_select_root")
+	self.hero_subtitle = gui.get_node("hero_subtitle")
+	self.hero_shop_btn = gui.get_node("hero_shop_btn")
+	self.hero_shop_label = gui.get_node("hero_shop_label")
 	self.hero_play_btn = gui.get_node("hero_play_btn")
 	self.hero_play_label = gui.get_node("hero_play_label")
 	self.hero_passive_label = gui.get_node("hero_passive_label")
+
+	-- Permanent Gold Shop
+	self.shop_showing = false
+	self.shop_root = gui.get_node("shop_root")
+	self.shop_gold_label = gui.get_node("shop_gold_label")
+	self.shop_close_btn = gui.get_node("shop_close_btn")
+	self.shop_close_label = gui.get_node("shop_close_label")
+	self.shop_rows = {}
+	for i, up_id in ipairs(meta_progression.UPGRADE_ORDER) do
+		self.shop_rows[i] = {
+			id = up_id,
+			title = gui.get_node(string.format("shop_row_%d_title", i)),
+			desc = gui.get_node(string.format("shop_row_%d_desc", i)),
+			btn = gui.get_node(string.format("shop_row_%d_btn", i)),
+			btn_label = gui.get_node(string.format("shop_row_%d_btn_label", i)),
+		}
+	end
 	self.selected_hero_id = heroes_data.DEFAULT_HERO
 	self.hero_cards = {}
 	for i, hero_id in ipairs(heroes_data.ORDER) do
@@ -600,11 +746,14 @@ function init(self)
 
 	gui.set_enabled(self.hp_bg, false)
 	gui.set_enabled(self.xp_bg, false)
+	gui.set_enabled(self.gold_hud_bg, false)
 	gui.set_enabled(self.pause_btn, false)
 	gui.set_enabled(self.skills_hud_btn, false)
+	gui.set_enabled(self.mute_btn, true)
 	gui.set_enabled(self.upgrade_root, false)
 	gui.set_enabled(self.skill_tree_root, false)
 	gui.set_enabled(self.tooltip_root, false)
+	gui.set_enabled(self.shop_root, false)
 	gui.set_enabled(self.boss_warning_root, false)
 	gui.set_enabled(self.boss_bars[1].root, false)
 	gui.set_enabled(self.boss_bars[2].root, false)
@@ -612,19 +761,24 @@ function init(self)
 	show_pause(self, false)
 	show_death(self, false)
 
+	sound_manager.apply_mute_state()
+	refresh_mute_btn(self)
+	refresh_shop_visuals(self)
 	refresh_hero_select_visuals(self)
 	refresh_hp(self)
 	refresh_xp(self)
 	refresh_timer(self)
 	refresh_kills(self)
+	refresh_gold_hud(self)
 	resize_overlays(self)
-	print("GUI ready with Hero Select, Skill Tree, Boss Bars, and Upgrades")
+	print("GUI ready with Meta Shop, Run Stats, Mute, Hero Select, Boss Bars, and Skill Tree")
 end
 
 function update(self, dt)
 	resize_overlays(self)
 	refresh_hp(self)
 	refresh_xp(self)
+	refresh_gold_hud(self)
 	refresh_boss_bars(self, dt)
 
 	if self.input_cooldown and self.input_cooldown > 0 then
@@ -703,6 +857,50 @@ function on_message(self, message_id, message)
 end
 
 function on_input(self, action_id, action)
+	-- Global Mute toggle (hotkey M or always-on-top button)
+	if action_id == hash("mute_toggle") and action.pressed then
+		sound_manager.toggle_mute()
+		refresh_mute_btn(self)
+		return true
+	end
+
+	if action_id == hash("touch") and action.pressed then
+		if self.mute_btn and (gui.pick_node(self.mute_btn, action.x, action.y) or gui.pick_node(self.mute_btn_label, action.x, action.y)) then
+			sound_manager.toggle_mute()
+			refresh_mute_btn(self)
+			return true
+		end
+	end
+
+	-- Permanent Gold Shop modal (can open from Hero Select or Game Over)
+	if self.shop_showing then
+		if action_id == hash("pause_toggle") and action.pressed then
+			close_shop(self)
+			return true
+		end
+		if action_id == hash("touch") and action.pressed then
+			if gui.pick_node(self.shop_close_btn, action.x, action.y)
+				or gui.pick_node(self.shop_close_label, action.x, action.y) then
+				close_shop(self)
+				return true
+			end
+			for _, row in ipairs(self.shop_rows) do
+				if gui.pick_node(row.btn, action.x, action.y) or gui.pick_node(row.btn_label, action.x, action.y) then
+					local ok = meta_progression.buy_upgrade(row.id)
+					if ok then
+						sound_manager.play_coin()
+						refresh_shop_visuals(self)
+						if game_state.selecting_hero then
+							refresh_hero_select_visuals(self)
+						end
+					end
+					return true
+				end
+			end
+		end
+		return true
+	end
+
 	-- 0. Hero Select Screen (blocks gameplay until confirmed)
 	if game_state.selecting_hero then
 		if action.pressed then
@@ -722,6 +920,11 @@ function on_input(self, action_id, action)
 				select_hero_card(self, heroes_data.ORDER[4])
 				return true
 			elseif action_id == hash("touch") then
+				if gui.pick_node(self.hero_shop_btn, action.x, action.y)
+					or gui.pick_node(self.hero_shop_label, action.x, action.y) then
+					open_shop(self)
+					return true
+				end
 				if gui.pick_node(self.hero_play_btn, action.x, action.y)
 					or gui.pick_node(self.hero_play_label, action.x, action.y) then
 					confirm_hero_selection(self)
@@ -899,8 +1102,13 @@ function on_input(self, action_id, action)
 		return true
 	end
 
-	-- 3. Game over / retry interaction
+	-- 3. Game over / retry / shop interaction
 	if game_state.dead then
+		if gui.pick_node(self.death_shop_btn, action.x, action.y)
+			or gui.pick_node(self.death_shop_label, action.x, action.y) then
+			open_shop(self)
+			return true
+		end
 		if gui.pick_node(self.retry_btn, action.x, action.y) then
 			game_state.reset()
 			sys.reboot()

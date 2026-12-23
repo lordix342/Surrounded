@@ -124,11 +124,11 @@ nodes {
 }
 nodes {
   position {
-    x: 370.0
+    x: 318.0
     y: 600.0
   }
   size {
-    x: 120.0
+    x: 104.0
     y: 34.0
   }
   color {
@@ -149,7 +149,7 @@ nodes {
 }
 nodes {
   size {
-    x: 110.0
+    x: 96.0
     y: 30.0
   }
   color {
@@ -166,11 +166,11 @@ nodes {
 }
 nodes {
   position {
-    x: 500.0
+    x: 432.0
     y: 600.0
   }
   size {
-    x: 110.0
+    x: 108.0
     y: 34.0
   }
   color {
@@ -201,18 +201,60 @@ nodes {
   }
   type: TYPE_TEXT
   text: "KILLS: 0"
-  font: "game_font"
+  font: "game_font_small"
   id: "kills_label"
   parent: "kills_bg"
   inherit_alpha: true
 }
 nodes {
   position {
-    x: 645.0
+    x: 542.0
     y: 600.0
   }
   size {
-    x: 130.0
+    x: 96.0
+    y: 34.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_badge"
+  id: "gold_hud_bg"
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+  alpha: 1.0
+}
+nodes {
+  size {
+    x: 88.0
+    y: 30.0
+  }
+  color {
+    x: 1.0
+    y: 0.88
+    z: 0.25
+  }
+  type: TYPE_TEXT
+  text: "0 G"
+  font: "game_font_small"
+  id: "gold_hud_label"
+  parent: "gold_hud_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 664.0
+    y: 600.0
+  }
+  size {
+    x: 128.0
     y: 34.0
   }
   color {
@@ -233,7 +275,7 @@ nodes {
 }
 nodes {
   size {
-    x: 130.0
+    x: 124.0
     y: 34.0
   }
   color {
@@ -243,18 +285,18 @@ nodes {
   }
   type: TYPE_TEXT
   text: "SKILLS [0]"
-  font: "game_font"
+  font: "game_font_small"
   id: "skills_hud_label"
   parent: "skills_hud_btn"
   inherit_alpha: true
 }
 nodes {
   position {
-    x: 795.0
+    x: 788.0
     y: 600.0
   }
   size {
-    x: 110.0
+    x: 100.0
     y: 34.0
   }
   color {
@@ -275,12 +317,12 @@ nodes {
 }
 nodes {
   size {
-    x: 110.0
+    x: 96.0
     y: 34.0
   }
   type: TYPE_TEXT
   text: "PAUSE"
-  font: "game_font"
+  font: "game_font_small"
   id: "pause_btn_label"
   parent: "pause_btn"
   inherit_alpha: true
@@ -398,8 +440,8 @@ nodes {
 }
 nodes {
   size {
-    x: 380.0
-    y: 240.0
+    x: 470.0
+    y: 390.0
   }
   color {
     x: 1.0
@@ -421,10 +463,10 @@ nodes {
 }
 nodes {
   position {
-    y: 60.0
+    y: 148.0
   }
   size {
-    x: 320.0
+    x: 360.0
     y: 40.0
   }
   color {
@@ -441,10 +483,75 @@ nodes {
 }
 nodes {
   position {
-    y: -30.0
+    y: 16.0
   }
   size {
-    x: 220.0
+    x: 416.0
+    y: 204.0
+  }
+  color {
+    x: 0.94
+    y: 0.95
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "Run summary"
+  font: "game_font"
+  id: "death_stats"
+  parent: "death_panel"
+  inherit_alpha: true
+  line_break: true
+}
+nodes {
+  position {
+    x: -112.0
+    y: -136.0
+  }
+  size {
+    x: 196.0
+    y: 48.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_gold"
+  id: "death_shop_btn"
+  parent: "death_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 186.0
+    y: 42.0
+  }
+  color {
+    x: 1.0
+    y: 0.9
+    z: 0.4
+  }
+  type: TYPE_TEXT
+  text: "SHOP"
+  font: "game_font"
+  id: "death_shop_label"
+  parent: "death_shop_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 112.0
+    y: -136.0
+  }
+  size {
+    x: 196.0
     y: 48.0
   }
   color {
@@ -466,8 +573,8 @@ nodes {
 }
 nodes {
   size {
-    x: 220.0
-    y: 48.0
+    x: 186.0
+    y: 42.0
   }
   type: TYPE_TEXT
   text: "TRY AGAIN"
@@ -2883,10 +2990,54 @@ nodes {
 }
 nodes {
   position {
+    x: -135.0
     y: -216.0
   }
   size {
-    x: 260.0
+    x: 220.0
+    y: 52.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_gold"
+  id: "hero_shop_btn"
+  parent: "hero_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 204.0
+    y: 42.0
+  }
+  color {
+    x: 1.0
+    y: 0.9
+    z: 0.35
+  }
+  type: TYPE_TEXT
+  text: "SHOP [0 G]"
+  font: "game_font"
+  id: "hero_shop_label"
+  parent: "hero_shop_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 125.0
+    y: -216.0
+  }
+  size {
+    x: 240.0
     y: 52.0
   }
   color {
@@ -2908,7 +3059,7 @@ nodes {
 }
 nodes {
   size {
-    x: 240.0
+    x: 220.0
     y: 42.0
   }
   type: TYPE_TEXT
@@ -2916,6 +3067,739 @@ nodes {
   font: "game_font_large"
   id: "hero_play_label"
   parent: "hero_play_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 480.0
+    y: 320.0
+  }
+  size {
+    x: 3840.0
+    y: 2560.0
+  }
+  color {
+    x: 0.02
+    y: 0.02
+    z: 0.05
+  }
+  type: TYPE_BOX
+  id: "shop_root"
+  alpha: 0.95
+}
+nodes {
+  size {
+    x: 780.0
+    y: 530.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_panel"
+  id: "shop_panel"
+  parent: "shop_root"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+}
+nodes {
+  position {
+    y: 214.0
+  }
+  size {
+    x: 440.0
+    y: 52.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_header"
+  id: "shop_header"
+  parent: "shop_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+}
+nodes {
+  size {
+    x: 400.0
+    y: 34.0
+  }
+  color {
+    x: 1.0
+    y: 0.88
+    z: 0.3
+  }
+  type: TYPE_TEXT
+  text: "PERMANENT SHOP"
+  font: "game_font_large"
+  id: "shop_title"
+  parent: "shop_header"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: 158.0
+  }
+  size {
+    x: 240.0
+    y: 36.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_badge"
+  id: "shop_gold_badge"
+  parent: "shop_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 220.0
+    y: 28.0
+  }
+  color {
+    x: 1.0
+    y: 0.9
+    z: 0.25
+  }
+  type: TYPE_TEXT
+  text: "GOLD: 0"
+  font: "game_font"
+  id: "shop_gold_label"
+  parent: "shop_gold_badge"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: 94.0
+  }
+  size {
+    x: 700.0
+    y: 54.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_card"
+  id: "shop_row_1_bg"
+  parent: "shop_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+}
+nodes {
+  position {
+    x: -326.0
+    y: 9.0
+  }
+  size {
+    x: 420.0
+    y: 22.0
+  }
+  color {
+    x: 1.0
+    y: 0.9
+    z: 0.45
+  }
+  type: TYPE_TEXT
+  text: "Vitality Relic (Lv 0/5)"
+  font: "game_font"
+  pivot: PIVOT_W
+  id: "shop_row_1_title"
+  parent: "shop_row_1_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -326.0
+    y: -12.0
+  }
+  size {
+    x: 440.0
+    y: 18.0
+  }
+  color {
+    x: 0.85
+    y: 0.9
+    z: 0.96
+  }
+  type: TYPE_TEXT
+  text: "+15 Max HP per level"
+  font: "game_font_small"
+  pivot: PIVOT_W
+  id: "shop_row_1_desc"
+  parent: "shop_row_1_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 244.0
+  }
+  size {
+    x: 176.0
+    y: 38.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_green"
+  id: "shop_row_1_btn"
+  parent: "shop_row_1_bg"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 164.0
+    y: 30.0
+  }
+  type: TYPE_TEXT
+  text: "BUY (40 G)"
+  font: "game_font_small"
+  id: "shop_row_1_btn_label"
+  parent: "shop_row_1_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: 32.0
+  }
+  size {
+    x: 700.0
+    y: 54.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_card"
+  id: "shop_row_2_bg"
+  parent: "shop_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+}
+nodes {
+  position {
+    x: -326.0
+    y: 9.0
+  }
+  size {
+    x: 420.0
+    y: 22.0
+  }
+  color {
+    x: 1.0
+    y: 0.9
+    z: 0.45
+  }
+  type: TYPE_TEXT
+  text: "Sharpened Steel (Lv 0/5)"
+  font: "game_font"
+  pivot: PIVOT_W
+  id: "shop_row_2_title"
+  parent: "shop_row_2_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -326.0
+    y: -12.0
+  }
+  size {
+    x: 440.0
+    y: 18.0
+  }
+  color {
+    x: 0.85
+    y: 0.9
+    z: 0.96
+  }
+  type: TYPE_TEXT
+  text: "+1 Blade & Dagger damage per level"
+  font: "game_font_small"
+  pivot: PIVOT_W
+  id: "shop_row_2_desc"
+  parent: "shop_row_2_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 244.0
+  }
+  size {
+    x: 176.0
+    y: 38.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_green"
+  id: "shop_row_2_btn"
+  parent: "shop_row_2_bg"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 164.0
+    y: 30.0
+  }
+  type: TYPE_TEXT
+  text: "BUY (50 G)"
+  font: "game_font_small"
+  id: "shop_row_2_btn_label"
+  parent: "shop_row_2_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -30.0
+  }
+  size {
+    x: 700.0
+    y: 54.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_card"
+  id: "shop_row_3_bg"
+  parent: "shop_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+}
+nodes {
+  position {
+    x: -326.0
+    y: 9.0
+  }
+  size {
+    x: 420.0
+    y: 22.0
+  }
+  color {
+    x: 1.0
+    y: 0.9
+    z: 0.45
+  }
+  type: TYPE_TEXT
+  text: "Fleet Boots (Lv 0/5)"
+  font: "game_font"
+  pivot: PIVOT_W
+  id: "shop_row_3_title"
+  parent: "shop_row_3_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -326.0
+    y: -12.0
+  }
+  size {
+    x: 440.0
+    y: 18.0
+  }
+  color {
+    x: 0.85
+    y: 0.9
+    z: 0.96
+  }
+  type: TYPE_TEXT
+  text: "+6 Move Speed per level"
+  font: "game_font_small"
+  pivot: PIVOT_W
+  id: "shop_row_3_desc"
+  parent: "shop_row_3_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 244.0
+  }
+  size {
+    x: 176.0
+    y: 38.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_green"
+  id: "shop_row_3_btn"
+  parent: "shop_row_3_bg"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 164.0
+    y: 30.0
+  }
+  type: TYPE_TEXT
+  text: "BUY (45 G)"
+  font: "game_font_small"
+  id: "shop_row_3_btn_label"
+  parent: "shop_row_3_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -92.0
+  }
+  size {
+    x: 700.0
+    y: 54.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_card"
+  id: "shop_row_4_bg"
+  parent: "shop_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+}
+nodes {
+  position {
+    x: -326.0
+    y: 9.0
+  }
+  size {
+    x: 420.0
+    y: 22.0
+  }
+  color {
+    x: 1.0
+    y: 0.9
+    z: 0.45
+  }
+  type: TYPE_TEXT
+  text: "Lodestone (Lv 0/5)"
+  font: "game_font"
+  pivot: PIVOT_W
+  id: "shop_row_4_title"
+  parent: "shop_row_4_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -326.0
+    y: -12.0
+  }
+  size {
+    x: 440.0
+    y: 18.0
+  }
+  color {
+    x: 0.85
+    y: 0.9
+    z: 0.96
+  }
+  type: TYPE_TEXT
+  text: "+20px Magnet radius per level"
+  font: "game_font_small"
+  pivot: PIVOT_W
+  id: "shop_row_4_desc"
+  parent: "shop_row_4_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 244.0
+  }
+  size {
+    x: 176.0
+    y: 38.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_green"
+  id: "shop_row_4_btn"
+  parent: "shop_row_4_bg"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 164.0
+    y: 30.0
+  }
+  type: TYPE_TEXT
+  text: "BUY (35 G)"
+  font: "game_font_small"
+  id: "shop_row_4_btn_label"
+  parent: "shop_row_4_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -154.0
+  }
+  size {
+    x: 700.0
+    y: 54.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_card"
+  id: "shop_row_5_bg"
+  parent: "shop_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+}
+nodes {
+  position {
+    x: -326.0
+    y: 9.0
+  }
+  size {
+    x: 420.0
+    y: 22.0
+  }
+  color {
+    x: 1.0
+    y: 0.9
+    z: 0.45
+  }
+  type: TYPE_TEXT
+  text: "Golden Charm (Lv 0/5)"
+  font: "game_font"
+  pivot: PIVOT_W
+  id: "shop_row_5_title"
+  parent: "shop_row_5_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -326.0
+    y: -12.0
+  }
+  size {
+    x: 440.0
+    y: 18.0
+  }
+  color {
+    x: 0.85
+    y: 0.9
+    z: 0.96
+  }
+  type: TYPE_TEXT
+  text: "+2% Chest chance & +15% Gold per level"
+  font: "game_font_small"
+  pivot: PIVOT_W
+  id: "shop_row_5_desc"
+  parent: "shop_row_5_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 244.0
+  }
+  size {
+    x: 176.0
+    y: 38.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_green"
+  id: "shop_row_5_btn"
+  parent: "shop_row_5_bg"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 164.0
+    y: 30.0
+  }
+  type: TYPE_TEXT
+  text: "BUY (60 G)"
+  font: "game_font_small"
+  id: "shop_row_5_btn_label"
+  parent: "shop_row_5_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -222.0
+  }
+  size {
+    x: 220.0
+    y: 44.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_dark"
+  id: "shop_close_btn"
+  parent: "shop_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 200.0
+    y: 36.0
+  }
+  type: TYPE_TEXT
+  text: "BACK"
+  font: "game_font"
+  id: "shop_close_label"
+  parent: "shop_close_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 894.0
+    y: 600.0
+  }
+  size {
+    x: 92.0
+    y: 34.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_dark"
+  id: "mute_btn"
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+  alpha: 1.0
+}
+nodes {
+  size {
+    x: 86.0
+    y: 30.0
+  }
+  color {
+    x: 0.55
+    y: 1.0
+    z: 0.65
+  }
+  type: TYPE_TEXT
+  text: "SFX: ON"
+  font: "game_font_small"
+  id: "mute_btn_label"
+  parent: "mute_btn"
   inherit_alpha: true
 }
 material: "/builtins/materials/gui.material"

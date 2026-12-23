@@ -1,3 +1,5 @@
+local meta_progression = require("main.modules.meta_progression")
+
 local M = {}
 
 local cooldowns = {}
@@ -7,8 +9,26 @@ local MIN_HURT_INTERVAL = 0.15
 local MIN_LIGHTNING_INTERVAL = 0.12
 local MIN_BOSS_WARN_INTERVAL = 1.0
 local MIN_DAGGER_INTERVAL = 0.08
+local MIN_COIN_INTERVAL = 0.06
+
+function M.apply_mute_state()
+	local gain = meta_progression.is_muted() and 0.0 or 1.0
+	pcall(sound.set_group_gain, hash("master"), gain)
+end
+
+function M.is_muted()
+	return meta_progression.is_muted()
+end
+
+function M.toggle_mute()
+	local next_muted = not meta_progression.is_muted()
+	meta_progression.set_muted(next_muted)
+	M.apply_mute_state()
+	return next_muted
+end
 
 function M.play_music()
+	M.apply_mute_state()
 	pcall(sound.play, "/sound_manager#music", { gain = 0.55 })
 end
 
@@ -74,6 +94,15 @@ function M.play_dagger()
 		cooldowns.dagger = now
 		local pitch = 0.92 + math.random() * 0.18
 		pcall(sound.play, "/sound_manager#sound_dagger", { gain = 0.60, speed = pitch })
+	end
+end
+
+function M.play_coin()
+	local now = os.clock()
+	if not cooldowns.coin or (now - cooldowns.coin) > MIN_COIN_INTERVAL then
+		cooldowns.coin = now
+		local pitch = 0.95 + math.random() * 0.16
+		pcall(sound.play, "/sound_manager#sound_coin", { gain = 0.58, speed = pitch })
 	end
 end
 

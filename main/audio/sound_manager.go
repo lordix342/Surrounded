@@ -79,3 +79,12 @@ embedded_components {
   "gain: 0.65\n"
   ""
 }
+embedded_components {
+  id: "sound_coin"
+  type: "sound"
+  data: "sound: \"/assets/music/coin.wav\"\n"
+  "looping: 0\n"
+  "group: \"master\"\n"
+  "gain: 0.60\n"
+  ""
+}

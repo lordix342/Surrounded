@@ -143,6 +143,9 @@ images {
   image: "/assets/skills/xp_gem.png"
 }
 images {
+  image: "/assets/skills/gold_coin.png"
+}
+images {
   image: "/assets/skills/skill_arrow.png"
 }
 images {

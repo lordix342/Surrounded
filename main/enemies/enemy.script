@@ -331,6 +331,7 @@ function on_message(self, message_id, message, sender)
 
 		local dmg = message.damage or 1
 		self.hp = self.hp - dmg
+		game_state.add_run_damage(dmg)
 		if self.is_boss then
 			game_state.update_boss_hp(self.id, self.hp)
 		end
@@ -387,6 +388,7 @@ function on_message(self, message_id, message, sender)
 				level = self.enemy_level,
 				enemy_id = self.id,
 				is_boss = self.is_boss or false,
+				is_golem = self.is_golem or false,
 				boss_name = self.boss_name,
 				xp_mult = self.xp_mult or 1,
 			})

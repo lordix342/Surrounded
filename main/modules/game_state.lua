@@ -1,6 +1,7 @@
 local skills_data = require("main.modules.skills_data")
 local upgrades_data = require("main.modules.upgrades_data")
 local heroes_data = require("main.modules.heroes_data")
+local meta_progression = require("main.modules.meta_progression")
 
 local M = {}
 
@@ -71,20 +72,39 @@ M.regen_rate = 0
 M.swift_speed_mult = 1.0
 M.sword_spin_mult = 1.0
 
+-- Per-run stats (persisted to meta_progression on death)
+M.run_gold = 0
+M.run_kills = 0
+M.run_bosses_killed = 0
+M.run_damage_dealt = 0
+M.run_time = 0
+M.run_finalized = false
+M.meta_damage_bonus = 0
+M.meta_magnet_bonus = 0
+M.meta_chest_chance_bonus = 0
+M.meta_gold_mult = 1.0
+
 function M.apply_hero(hero_id)
 	local h = heroes_data.get(hero_id)
+	local meta = meta_progression.get_bonuses()
+
 	M.selected_hero_id = h.id
-	M.hero_base_max_hp = h.max_hp
-	M.hero_base_speed = h.move_speed
-	M.hero_max_speed = h.max_move_speed
+	M.hero_base_max_hp = h.max_hp + meta.max_hp
+	M.hero_base_speed = h.move_speed + meta.speed
+	M.hero_max_speed = h.max_move_speed + meta.speed
 	M.hero_start_swords = h.start_swords
-	M.hero_weapon_damage_bonus = h.weapon_damage_bonus
+	M.hero_weapon_damage_bonus = h.weapon_damage_bonus + meta.damage
 	M.hero_weapon_spin_mult = h.weapon_spin_mult
 	M.hero_weapon_radius_mult = h.weapon_radius_mult
 	M.hero_knockback_bonus = h.knockback_bonus
 	M.crit_chance = h.crit_chance
 	M.crit_mult = h.crit_mult
 	M.skill_cd_mult = h.skill_cd_mult
+
+	M.meta_damage_bonus = meta.damage
+	M.meta_magnet_bonus = meta.magnet
+	M.meta_chest_chance_bonus = meta.chest_chance_bonus
+	M.meta_gold_mult = meta.gold_mult
 
 	M.skills = {}
 	if h.starting_skill then
@@ -97,10 +117,18 @@ function M.apply_hero(hero_id)
 	end
 	M.card_upgrades.dagger_volley = M.dagger_level
 
-	M.max_health = h.max_hp
-	M.health = h.max_hp
+	M.max_health = M.hero_base_max_hp
+	M.health = M.hero_base_max_hp
 	M.apply_skill_effects()
 	return h
+end
+
+function M.add_run_gold(amount)
+	M.run_gold = (M.run_gold or 0) + math.max(0, math.floor(amount or 0))
+end
+
+function M.add_run_damage(amount)
+	M.run_damage_dealt = (M.run_damage_dealt or 0) + math.max(0, math.floor(amount or 0))
 end
 
 function M.get_hero()
@@ -351,7 +379,7 @@ function M.apply_skill_effects()
 	M.thunder_level = M.get_skill_level("thunderstorm")
 
 	local mag_stats = skills_data.get_stats("magnet", M.get_skill_level("magnet"))
-	M.magnet_radius = (mag_stats and mag_stats.radius) or skills_data.BASE_MAGNET_RADIUS
+	M.magnet_radius = ((mag_stats and mag_stats.radius) or skills_data.BASE_MAGNET_RADIUS) + (M.meta_magnet_bonus or 0)
 
 	local vit_stats = skills_data.get_stats("vitality", M.get_skill_level("vitality"))
 	M.regen_rate = (vit_stats and vit_stats.regen_rate) or 0
@@ -424,6 +452,12 @@ function M.reset()
 	M.regen_rate = 0
 	M.swift_speed_mult = 1.0
 	M.sword_spin_mult = 1.0
+	M.run_gold = 0
+	M.run_kills = 0
+	M.run_bosses_killed = 0
+	M.run_damage_dealt = 0
+	M.run_time = 0
+	M.run_finalized = false
 	M.apply_hero(heroes_data.DEFAULT_HERO)
 end
 

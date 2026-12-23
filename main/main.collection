@@ -87,6 +87,12 @@ embedded_instances {
   "  data: \"prototype: \\\"/main/weapons/enemy_projectile.go\\\"\\n"
   "\"\n"
   "}\n"
+  "embedded_components {\n"
+  "  id: \"gold_factory\"\n"
+  "  type: \"factory\"\n"
+  "  data: \"prototype: \\\"/main/fx/gold_coin.go\\\"\\n"
+  "\"\n"
+  "}\n"
   ""
 }
 embedded_instances {

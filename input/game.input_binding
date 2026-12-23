@@ -47,6 +47,10 @@ key_trigger {
   action: "pause_toggle"
 }
 key_trigger {
+  input: KEY_M
+  action: "mute_toggle"
+}
+key_trigger {
   input: KEY_ENTER
   action: "confirm"
 }

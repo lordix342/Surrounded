@@ -400,16 +400,25 @@ function on_message(self, message_id, message)
 	if message_id == hash("enemy_killed") then
 		self.active_enemy_count = math.max(0, self.active_enemy_count - 1)
 		self.enemy_kills = self.enemy_kills + 1
+		game_state.run_kills = self.enemy_kills
+		if message.is_boss then
+			game_state.run_bosses_killed = (game_state.run_bosses_killed or 0) + 1
+		end
 		msg.post("/gui#gui", "update_kills", { kills = self.enemy_kills })
 
-		-- Spawn XP gem with balanced progression
+		-- Spawn XP gem & Gold coins with Luck scaling
 		local pos = message.position
 		if pos and is_finite_vector3(pos) then
 			local gem_pos = vmath.vector3(pos.x, pos.y, 0.07)
+			local gold_mult = game_state.meta_gold_mult or 1.0
 			if message.is_boss then
 				local boss_gem_xp = math.floor(45 + math.min(35, self.elapsed_time * 0.10))
 				for _ = 1, 2 do
 					factory.create("#xp_factory", gem_pos, nil, { xp_value = boss_gem_xp })
+				end
+				for _ = 1, 3 do
+					local gval = math.max(1, math.floor(math.random(12, 18) * gold_mult + 0.5))
+					factory.create("#gold_factory", gem_pos, nil, { gold_value = gval })
 				end
 			else
 				local elvl = message.level or 1
@@ -418,10 +427,20 @@ function on_message(self, message_id, message)
 				local xp_mult = message.xp_mult or 1
 				local total_xp = math.floor(base_xp * overtime_mult * xp_mult)
 				factory.create("#xp_factory", gem_pos, nil, { xp_value = total_xp })
+
+				if message.is_golem then
+					local gval = math.max(1, math.floor(math.random(5, 8) * gold_mult + 0.5))
+					factory.create("#gold_factory", gem_pos, nil, { gold_value = gval })
+				elseif math.random() <= 0.42 then
+					local base_g = math.random(1, 3) + math.floor(elvl / 3)
+					local gval = math.max(1, math.floor(base_g * gold_mult + 0.5))
+					factory.create("#gold_factory", gem_pos, nil, { gold_value = gval })
+				end
 			end
 		end
 
-		local should_drop = message.is_boss or (math.random() <= CHEST_DROP_CHANCE)
+		local effective_chest_chance = CHEST_DROP_CHANCE + (game_state.meta_chest_chance_bonus or 0)
+		local should_drop = message.is_boss or (math.random() <= effective_chest_chance)
 		if should_drop and pos then
 			local chest_pos = vmath.vector3(pos.x, pos.y, 0.08)
 			factory.create("#chest_factory", chest_pos)

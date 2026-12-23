@@ -713,6 +713,11 @@ function on_message(self, message_id, message)
 		return
 	end
 
+	if message_id == hash("add_gold") then
+		game_state.add_run_gold(message.amount or 1)
+		return
+	end
+
 	if message_id == hash("add_xp") then
 		local leveled = game_state.add_xp(message.amount or 10)
 		msg.post("/gui#gui", "update_xp", {
