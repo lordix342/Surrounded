@@ -1,7 +1,7 @@
 embedded_components {
   id: "music"
   type: "sound"
-  data: "sound: \"/assets/music/back_music.wav\"\n"
+  data: "sound: \"/assets/music/back_music.ogg\"\n"
   "looping: 1\n"
   "group: \"master\"\n"
   "gain: 0.55\n"
@@ -10,7 +10,7 @@ embedded_components {
 embedded_components {
   id: "sound_slash"
   type: "sound"
-  data: "sound: \"/assets/music/slash.wav\"\n"
+  data: "sound: \"/assets/music/slash.ogg\"\n"
   "looping: 0\n"
   "group: \"master\"\n"
   "gain: 0.75\n"
@@ -19,7 +19,7 @@ embedded_components {
 embedded_components {
   id: "sound_hero_hurt"
   type: "sound"
-  data: "sound: \"/assets/music/hero_hurt.wav\"\n"
+  data: "sound: \"/assets/music/hero_hurt.ogg\"\n"
   "looping: 0\n"
   "group: \"master\"\n"
   "gain: 0.9\n"
@@ -28,7 +28,7 @@ embedded_components {
 embedded_components {
   id: "sound_enemy_death"
   type: "sound"
-  data: "sound: \"/assets/music/enemy_death.wav\"\n"
+  data: "sound: \"/assets/music/enemy_death.ogg\"\n"
   "looping: 0\n"
   "group: \"master\"\n"
   "gain: 0.8\n"
@@ -37,7 +37,7 @@ embedded_components {
 embedded_components {
   id: "sound_chest_open"
   type: "sound"
-  data: "sound: \"/assets/music/chest_open.wav\"\n"
+  data: "sound: \"/assets/music/chest_open.ogg\"\n"
   "looping: 0\n"
   "group: \"master\"\n"
   "gain: 0.95\n"

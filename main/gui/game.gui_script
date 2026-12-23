@@ -1,222 +1,10 @@
 local game_state = require("main.modules.game_state")
+local skills_data = require("main.modules.skills_data")
+local upgrades_data = require("main.modules.upgrades_data")
 local sound_manager = require("main.modules.sound_manager")
 
-local UPGRADE_CATALOG = {
-	{
-		id = "extra_sword",
-		title = "Extra Blade",
-		desc = "+1 orbital sword around your hero",
-		icon = "card_sword",
-		repeatable = false,
-	},
-	{
-		id = "move_speed",
-		title = "Wind Boots",
-		desc = "+12 hero movement speed",
-		icon = "card_boots",
-		repeatable = false,
-	},
-	{
-		id = "max_hp",
-		title = "Ruby Heart",
-		desc = "+25 Max HP & full health restore",
-		icon = "card_heart",
-		repeatable = false,
-	},
-	{
-		id = "spin_speed",
-		title = "Blade Fury",
-		desc = "+20% sword rotation speed",
-		icon = "card_speed",
-		repeatable = false,
-	},
-	{
-		id = "shield_barrier",
-		title = "Iron Shield",
-		desc = "+2 sword damage & higher knockback",
-		icon = "card_shield",
-		repeatable = false,
-	},
-	{
-		id = "heal_potion",
-		title = "Health Potion",
-		desc = "Instantly restores +40 HP",
-		icon = "card_potion",
-		repeatable = true,
-	},
-	{
-		id = "xp_surge",
-		title = "Ancient Crystal",
-		desc = "Instantly awards +50 bonus XP",
-		icon = "xp_gem",
-		repeatable = true,
-	},
-	{
-		id = "sunfire_blast",
-		title = "Sunfire Blast",
-		desc = "Deals 35 holy damage to all monsters",
-		icon = "card_shield",
-		repeatable = true,
-	},
-}
-
-local SKILL_TREE_CATALOG = {
-	fire_aura = {
-		id = "fire_aura",
-		title = "Fire Aura",
-		branch = "AURAS",
-		tier = "Tier 1 - Elemental Choice",
-		desc = "Ignites a burning aura pulling flames into the hero, dealing continuous fire damage to surrounding monsters.",
-		levels = {
-			[1] = "Deals 2 fire damage every 0.6s (radius 63px).",
-			[2] = "Deals 3 fire damage every 0.55s (radius 71px).",
-			[3] = "Deals 4 fire damage every 0.5s (radius 79px).",
-			[4] = "Deals 5 fire damage every 0.45s (radius 87px).",
-			[5] = "Deals 7 fire damage every 0.4s (radius 95px) [Inferno Blaze]!",
-		},
-		icon = "skill_fire_aura",
-		requires = nil,
-		exclusive_with = "frost_aura",
-		cost = 1,
-	},
-	frost_aura = {
-		id = "frost_aura",
-		title = "Frost Aura",
-		branch = "AURAS",
-		tier = "Tier 1 - Elemental Choice",
-		desc = "Summons an icy blizzard radiating outward in shockwaves, chilling and slowing surrounding monsters.",
-		levels = {
-			[1] = "Deals 1 frost damage every 0.65s & slows monsters by 30% (radius 66px).",
-			[2] = "Deals 2 frost damage every 0.6s & slows monsters by 38% (radius 74px).",
-			[3] = "Deals 2 frost damage every 0.55s & slows monsters by 45% (radius 82px).",
-			[4] = "Deals 3 frost damage every 0.5s & slows monsters by 52% (radius 90px).",
-			[5] = "Deals 4 frost damage every 0.45s & slows monsters by 60% (radius 98px) [Absolute Zero]!",
-		},
-		icon = "skill_frost_aura",
-		requires = nil,
-		exclusive_with = "fire_aura",
-		cost = 1,
-	},
-	aura_radiance = {
-		id = "aura_radiance",
-		title = "Aura Radiance",
-		branch = "AURAS",
-		tier = "Tier 2 - Area Amplification",
-		desc = "Drastically enhances the radius, pulsation speed, and power of your chosen active elemental aura.",
-		levels = {
-			[1] = "+8px Aura radius and +5% faster tick frequency.",
-			[2] = "+16px Aura radius and +10% faster tick frequency.",
-			[3] = "+24px Aura radius, +15% tick frequency, and +1 bonus damage.",
-			[4] = "+32px Aura radius, +20% tick frequency, and +2 bonus damage.",
-			[5] = "+40px Aura radius, +25% tick frequency, and +3 bonus damage [Cosmic Domain]!",
-		},
-		icon = "aura_circle",
-		requires_aura = true,
-		cost = 1,
-	},
-	lightning = {
-		id = "lightning",
-		title = "Lightning Strike",
-		branch = "LIGHTNING",
-		tier = "Tier 1 - Celestial Shock",
-		desc = "Periodically calls down a powerful electric strike from the heavens on the closest threat.",
-		levels = {
-			[1] = "Strikes nearest enemy every 2.8s for 25 shock damage.",
-			[2] = "Strikes every 2.4s for 34 shock damage.",
-			[3] = "Strikes every 2.0s for 43 shock damage.",
-			[4] = "Strikes every 1.6s for 52 shock damage.",
-			[5] = "Strikes every 1.2s for 65 shock damage [Divine Wrath]!",
-		},
-		icon = "skill_lightning",
-		requires = nil,
-		cost = 1,
-	},
-	chain_lightning = {
-		id = "chain_lightning",
-		title = "Chain Bolt",
-		branch = "LIGHTNING",
-		tier = "Tier 2 - Multi-Target Zap",
-		desc = "Empowers your lightning strike to arc and fork to multiple surrounding enemies simultaneously.",
-		levels = {
-			[1] = "Arcs to 1 additional enemy for 60% damage.",
-			[2] = "Arcs to 2 additional enemies for 70% damage.",
-			[3] = "Arcs to 3 additional enemies for 80% damage.",
-			[4] = "Arcs to 4 additional enemies for 90% damage.",
-			[5] = "Arcs to 5 additional enemies for 100% full damage [Tesla Cascade]!",
-		},
-		icon = "skill_lightning",
-		requires = "lightning",
-		cost = 1,
-	},
-	thunderstorm = {
-		id = "thunderstorm",
-		title = "Thunderstorm",
-		branch = "LIGHTNING",
-		tier = "Tier 3 - Cataclysmic Storm",
-		desc = "Summons violent storm clouds that bombard random clusters of monsters with devastating thunder.",
-		levels = {
-			[1] = "Calls down 2 thunderbolts every 3.5s for 21 damage each.",
-			[2] = "Calls down 3 thunderbolts every 3.1s for 28 damage each.",
-			[3] = "Calls down 4 thunderbolts every 2.7s for 35 damage each.",
-			[4] = "Calls down 5 thunderbolts every 2.3s for 42 damage each.",
-			[5] = "Calls down 6 thunderbolts every 1.8s for 50 damage each [Tempest Cataclysm]!",
-		},
-		icon = "skill_thunder",
-		requires = "chain_lightning",
-		cost = 1,
-	},
-	magnet = {
-		id = "magnet",
-		title = "Magnetism",
-		branch = "MASTERY",
-		tier = "Tier 1 - Crystal Attraction",
-		desc = "Extends your magnetic energy field to pull distant XP crystals directly into your hero.",
-		levels = {
-			[1] = "+70% magnet pickup radius (85px).",
-			[2] = "+140% magnet pickup radius (120px).",
-			[3] = "+210% magnet pickup radius (155px).",
-			[4] = "+280% magnet pickup radius (190px).",
-			[5] = "+350% magnet pickup radius (225px) [Vacuum Singularity]!",
-		},
-		icon = "skill_magnet",
-		requires = nil,
-		cost = 1,
-	},
-	vitality = {
-		id = "vitality",
-		title = "Titan Blood",
-		branch = "MASTERY",
-		tier = "Tier 2 - Survival Mastery",
-		desc = "Hardens your vital essence, permanently increasing Max HP and providing continuous health regeneration.",
-		levels = {
-			[1] = "+20 Max HP & 0.75 HP/sec regeneration.",
-			[2] = "+40 Max HP & 1.5 HP/sec regeneration.",
-			[3] = "+60 Max HP & 2.25 HP/sec regeneration.",
-			[4] = "+80 Max HP & 3.0 HP/sec regeneration.",
-			[5] = "+100 Max HP & 3.75 HP/sec regeneration [Immortal Heart]!",
-		},
-		icon = "skill_regen",
-		requires = "magnet",
-		cost = 1,
-	},
-	haste = {
-		id = "haste",
-		title = "Swift Fury",
-		branch = "MASTERY",
-		tier = "Tier 3 - Agility Mastery",
-		desc = "Imbues your hero with furious agility, boosting movement speed and accelerating orbital blades.",
-		levels = {
-			[1] = "+4% movement speed & +15% sword rotation speed.",
-			[2] = "+8% movement speed & +25% sword rotation speed.",
-			[3] = "+12% movement speed & +35% sword rotation speed.",
-			[4] = "+16% movement speed & +45% sword rotation speed.",
-			[5] = "+20% movement speed & +60% sword rotation speed [Lightning Reflexes]!",
-		},
-		icon = "skill_haste",
-		requires = "vitality",
-		cost = 1,
-	},
-}
+local UPGRADE_CATALOG = upgrades_data.CATALOG
+local SKILL_TREE_CATALOG = skills_data.CATALOG
 
 local function refresh_hp(self)
 	local health = game_state.health
@@ -231,7 +19,7 @@ local function refresh_hp(self)
 
 	local full_width = 220
 	gui.set_size(self.hp_fill, vmath.vector3(full_width * ratio, 22, 0))
-	gui.set_text(self.hp_label, string.format("HP %d/%d", health, max_health))
+	gui.set_text(self.hp_label, string.format("HP %d/%d", math.floor(health), math.floor(max_health)))
 end
 
 local function refresh_xp(self)
@@ -242,10 +30,10 @@ local function refresh_xp(self)
 	local ratio
 	if is_maxed then
 		ratio = 1.0
-		gui.set_text(self.xp_label, string.format("LVL %d [MAX] - MASTERED", game_state.level))
+		gui.set_text(self.xp_label, string.format("LVL %d [MAX] - MASTERED", math.floor(game_state.level)))
 	else
 		ratio = math.min(1.0, math.max(0.0, xp / xp_next))
-		gui.set_text(self.xp_label, string.format("LVL %d - %d/%d XP", game_state.level, xp, xp_next))
+		gui.set_text(self.xp_label, string.format("LVL %d - %d/%d XP", math.floor(game_state.level), math.floor(xp), math.floor(xp_next)))
 	end
 
 	local full_width = 220
@@ -397,10 +185,11 @@ local function show_skill_tree(self)
 	self.upgrade_showing = false
 
 	gui.set_enabled(self.skill_tree_root, true)
-	gui.set_scale(self.skill_tree_root, vmath.vector4(1, 1, 1, 0))
+	gui.set_scale(self.skill_tree_root, vmath.vector3(1, 1, 1))
 	gui.set_enabled(self.tooltip_root, false)
 
-	select_tree_node(self, self.selected_skill_id or "fire_aura")
+	local default_skill = (game_state.get_skill_level("frost_aura") > 0) and "frost_aura" or "fire_aura"
+	select_tree_node(self, self.selected_skill_id or default_skill)
 	print("DEBUG: SKILL TREE OPENED")
 end
 
@@ -489,7 +278,7 @@ local function show_upgrades(self)
 	end
 
 	gui.set_enabled(self.upgrade_root, true)
-	gui.set_scale(self.upgrade_root, vmath.vector4(1, 1, 1, 0))
+	gui.set_scale(self.upgrade_root, vmath.vector3(1, 1, 1))
 	print("DEBUG: UPGRADE MODAL SHOWN - waiting for player selection")
 end
 
@@ -752,14 +541,15 @@ function on_input(self, action_id, action)
 			gui.set_text(self.tooltip_title, string.format("%s  [Level %d/5]", skill.title, lvl))
 			gui.set_text(self.tooltip_tier, skill.tier)
 
-			-- Build description with current and next level preview
+			-- Build description dynamically from skills_data (single source of truth)
+			local max_lvl = skill.max_level or skills_data.MAX_SKILL_LEVEL
 			local desc_str = skill.desc .. "\n"
-			if lvl > 0 and skill.levels and skill.levels[lvl] then
-				desc_str = desc_str .. string.format("[Current Lv %d]: %s\n", lvl, skill.levels[lvl])
+			if lvl > 0 then
+				desc_str = desc_str .. string.format("[Current Lv %d]: %s\n", lvl, skills_data.format_level_desc(hovered_id, lvl))
 			end
-			if lvl < 5 and skill.levels and skill.levels[lvl + 1] then
-				desc_str = desc_str .. string.format("[Next Lv %d]: %s", lvl + 1, skill.levels[lvl + 1])
-			elseif lvl >= 5 then
+			if lvl < max_lvl then
+				desc_str = desc_str .. string.format("[Next Lv %d]: %s", lvl + 1, skills_data.format_level_desc(hovered_id, lvl + 1))
+			else
 				desc_str = desc_str .. "[MAXIMUM LEVEL REACHED]"
 			end
 			gui.set_text(self.tooltip_desc, desc_str)

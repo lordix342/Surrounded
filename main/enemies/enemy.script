@@ -33,38 +33,46 @@ end
 local function apply_enemy_visual(self)
 	if self.enemy_type == hash("boss_death_knight") then
 		sprite.play_flipbook("#sprite", hash("boss_death_knight"))
-		go.set_scale(vmath.vector3(1.4, 1.4, 1.0))
+		self.base_scale = 1.4
+		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
 		self.is_boss = true
 		print("VISUAL APPLIED: boss_death_knight")
 	elseif self.enemy_type == hash("boss_necromancer") then
 		sprite.play_flipbook("#sprite", hash("boss_necromancer"))
-		go.set_scale(vmath.vector3(1.35, 1.35, 1.0))
+		self.base_scale = 1.35
+		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
 		self.is_boss = true
 		print("VISUAL APPLIED: boss_necromancer")
 	elseif self.enemy_type == hash("boss_hound") then
 		sprite.play_flipbook("#sprite", hash("boss_hound"))
-		go.set_scale(vmath.vector3(1.35, 1.35, 1.0))
+		self.base_scale = 1.35
+		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
 		self.is_boss = true
 		print("VISUAL APPLIED: boss_hound")
 	elseif self.enemy_type == hash("slime") then
 		sprite.play_flipbook("#sprite", hash("enemy_slime"))
+		self.base_scale = 1.0
 		go.set_scale(vmath.vector3(1.0, 1.0, 1.0))
 		print("VISUAL APPLIED: enemy_slime")
 	elseif self.enemy_type == hash("skeleton") then
 		sprite.play_flipbook("#sprite", hash("enemy_skeleton"))
+		self.base_scale = 1.0
 		go.set_scale(vmath.vector3(1.0, 1.0, 1.0))
 		print("VISUAL APPLIED: enemy_skeleton")
 	elseif self.enemy_type == hash("eye") then
 		sprite.play_flipbook("#sprite", hash("enemy_eye"))
+		self.base_scale = 1.0
 		go.set_scale(vmath.vector3(1.0, 1.0, 1.0))
 		print("VISUAL APPLIED: enemy_eye")
 	elseif self.enemy_type == hash("zombie") then
 		sprite.play_flipbook("#sprite", hash("enemy_zombie"))
+		self.base_scale = 1.0
 		go.set_scale(vmath.vector3(1.0, 1.0, 1.0))
 		print("VISUAL APPLIED: enemy_zombie")
 	else
 		local level = clamp_enemy_level(self.enemy_level)
 		sprite.play_flipbook("#sprite", hash("enemy_" .. tostring(level)))
+		self.base_scale = 1.0
 		go.set_scale(vmath.vector3(1.0, 1.0, 1.0))
 	end
 end
@@ -233,6 +241,7 @@ function on_message(self, message_id, message, sender)
 		msg.post("/controller", "spawn_damage_text", {
 			position = txt_pos,
 			damage = dmg,
+			is_crit = message.is_crit == true,
 		})
 
 		-- 2. Visual hit flash & squash punch
@@ -241,7 +250,7 @@ function on_message(self, message_id, message, sender)
 		go.animate("#sprite", "tint", go.PLAYBACK_ONCE_FORWARD, vmath.vector4(1, 1, 1, 1), go.EASING_OUTQUAD, 0.12)
 
 		go.cancel_animations(".", "scale")
-		local base_scale = self.is_boss and 1.4 or 1.0
+		local base_scale = self.base_scale or (self.is_boss and 1.35 or 1.0)
 		go.set_scale(vmath.vector3(base_scale * 1.2, base_scale * 0.85, 1))
 		go.animate(".", "scale", go.PLAYBACK_ONCE_FORWARD, vmath.vector3(base_scale, base_scale, 1), go.EASING_OUTBACK, 0.15)
 
@@ -252,7 +261,8 @@ function on_message(self, message_id, message, sender)
 		local kb_len = vmath.length(kb_dir)
 		if kb_len > 0.001 then
 			kb_dir = kb_dir / kb_len
-			local force = self.is_boss and 3.0 or 10.0
+			local kb_bonus = message.knockback_bonus or 0
+			local force = self.is_boss and (3.0 + kb_bonus * 0.3) or (10.0 + kb_bonus)
 			local kb_pos = my_pos + kb_dir * force
 			kb_pos.z = my_pos.z
 			if is_finite_vector3(kb_pos) then

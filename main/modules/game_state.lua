@@ -1,10 +1,15 @@
+local skills_data = require("main.modules.skills_data")
+local upgrades_data = require("main.modules.upgrades_data")
+
 local M = {}
+
+local BASE_MAX_HEALTH = 100
 
 M.enemies = {}
 M.paused = false
 M.dead = false
-M.health = 100
-M.max_health = 100
+M.health = BASE_MAX_HEALTH
+M.max_health = BASE_MAX_HEALTH
 
 -- XP & Skill Tree Progression
 M.level = 1
@@ -21,30 +26,20 @@ M.card_upgrades = {
 	spin_speed = 0,
 	shield_barrier = 0,
 }
-M.CARD_MAX_LEVELS = {
-	extra_sword = 4,    -- 2 base + 4 upgrades = 6 max swords
-	move_speed = 3,     -- +12 speed * 3 = +36 max speed
-	max_hp = 4,         -- +25 max HP * 4 = +100 max HP
-	spin_speed = 3,     -- +20% spin * 3 = +60% max spin
-	shield_barrier = 4, -- +2 dmg * 4 = +8 max dmg
-}
+M.CARD_MAX_LEVELS = upgrades_data.MAX_LEVELS
 M.card_max_hp_bonus = 0
+M.card_weapon_damage_bonus = 0
+M.card_weapon_spin_mult = 1.0
+M.card_knockback_bonus = 0
 
 -- Skill Tree Max Levels
-M.SKILL_MAX_LEVELS = {
-	fire_aura = 5,
-	frost_aura = 5,
-	aura_radiance = 5,
-	lightning = 5,
-	chain_lightning = 5,
-	thunderstorm = 5,
-	magnet = 5,
-	vitality = 5,
-	haste = 5,
-}
+M.SKILL_MAX_LEVELS = {}
+for _, skill_id in ipairs(skills_data.SKILL_IDS) do
+	M.SKILL_MAX_LEVELS[skill_id] = skills_data.MAX_SKILL_LEVEL
+end
 
 -- Active Skill Effect Stats
-M.magnet_radius = 50
+M.magnet_radius = skills_data.BASE_MAGNET_RADIUS
 M.fire_aura_level = 0
 M.frost_aura_level = 0
 M.aura_radiance_level = 0
@@ -53,6 +48,7 @@ M.chain_level = 0
 M.thunder_level = 0
 M.regen_rate = 0
 M.swift_speed_mult = 1.0
+M.sword_spin_mult = 1.0
 
 function M.register_enemy(id)
 	if id then
@@ -88,7 +84,9 @@ function M.set_dead(dead)
 end
 
 function M.set_health(health, max_health)
-	M.max_health = max_health or M.max_health
+	if max_health then
+		M.max_health = math.max(1, max_health)
+	end
 	M.health = math.max(0, math.min(health, M.max_health))
 end
 
@@ -108,10 +106,22 @@ function M.record_card_upgrade(id)
 	if not M.card_upgrades then
 		M.card_upgrades = {}
 	end
-	M.card_upgrades[id] = (M.card_upgrades[id] or 0) + 1
+	local count = (M.card_upgrades[id] or 0) + 1
+	M.card_upgrades[id] = count
+
+	local card = upgrades_data.BY_ID[id]
 	if id == "max_hp" then
-		M.card_max_hp_bonus = (M.card_max_hp_bonus or 0) + 25
+		local hp_add = (card and card.max_hp_add) or 25
+		M.card_max_hp_bonus = (M.card_max_hp_bonus or 0) + hp_add
 		M.apply_skill_effects()
+	elseif id == "spin_speed" then
+		local spin_pct = (card and card.spin_pct_add) or 20
+		M.card_weapon_spin_mult = 1.0 + count * (spin_pct / 100.0)
+	elseif id == "shield_barrier" then
+		local dmg_add = (card and card.damage_add) or 2
+		local kb_add = (card and card.knockback_add) or 3
+		M.card_weapon_damage_bonus = count * dmg_add
+		M.card_knockback_bonus = count * kb_add
 	end
 end
 
@@ -136,9 +146,9 @@ function M.get_remaining_skill_points_needed()
 		end
 	end
 
-	-- Subtract 5 for mutually exclusive second aura if neither chosen yet
+	-- Subtract mutually exclusive second aura if neither chosen yet
 	if not has_fire and not has_frost then
-		needed = math.max(0, needed - 5)
+		needed = math.max(0, needed - skills_data.MAX_SKILL_LEVEL)
 	end
 
 	return needed
@@ -179,9 +189,22 @@ function M.has_skill(id)
 	return (M.skills[id] or 0) > 0
 end
 
+local REQUIRES_REASON = {
+	lightning = "REQUIRES_LIGHTNING",
+	chain_lightning = "REQUIRES_CHAIN",
+	magnet = "REQUIRES_MAGNET",
+	vitality = "REQUIRES_VITALITY",
+}
+
 function M.can_unlock_skill(id)
+	local skill = skills_data.CATALOG[id]
+	if not skill then
+		return false, "INVALID"
+	end
+
 	local cur_lvl = M.get_skill_level(id)
-	if cur_lvl >= 5 then
+	local max_lvl = skill.max_level or skills_data.MAX_SKILL_LEVEL
+	if cur_lvl >= max_lvl then
 		return false, "MAX"
 	end
 
@@ -194,29 +217,16 @@ function M.can_unlock_skill(id)
 	end
 
 	-- 2. Prerequisite check (previous skill must be unlocked, level >= 1)
-	if id == "aura_radiance" then
+	if skill.requires_aura then
 		if M.get_skill_level("fire_aura") == 0 and M.get_skill_level("frost_aura") == 0 then
 			return false, "REQUIRES_AURA"
 		end
-	elseif id == "chain_lightning" then
-		if M.get_skill_level("lightning") == 0 then
-			return false, "REQUIRES_LIGHTNING"
-		end
-	elseif id == "thunderstorm" then
-		if M.get_skill_level("chain_lightning") == 0 then
-			return false, "REQUIRES_CHAIN"
-		end
-	elseif id == "vitality" then
-		if M.get_skill_level("magnet") == 0 then
-			return false, "REQUIRES_MAGNET"
-		end
-	elseif id == "haste" then
-		if M.get_skill_level("vitality") == 0 then
-			return false, "REQUIRES_VITALITY"
-		end
+	elseif skill.requires and M.get_skill_level(skill.requires) == 0 then
+		return false, REQUIRES_REASON[skill.requires] or "LOCKED"
 	end
 
-	if M.skill_points < 1 then
+	local cost = skill.cost or 1
+	if M.skill_points < cost then
 		return false, "NEED_SP"
 	end
 
@@ -232,13 +242,14 @@ function M.apply_skill_effects()
 	M.chain_level = M.get_skill_level("chain_lightning")
 	M.thunder_level = M.get_skill_level("thunderstorm")
 
-	local mag_lvl = M.get_skill_level("magnet")
-	M.magnet_radius = 50 + mag_lvl * 30
+	local mag_stats = skills_data.get_stats("magnet", M.get_skill_level("magnet"))
+	M.magnet_radius = (mag_stats and mag_stats.radius) or skills_data.BASE_MAGNET_RADIUS
 
-	local vit_lvl = M.get_skill_level("vitality")
-	M.regen_rate = vit_lvl * 0.75
+	local vit_stats = skills_data.get_stats("vitality", M.get_skill_level("vitality"))
+	M.regen_rate = (vit_stats and vit_stats.regen_rate) or 0
+	local vit_hp_bonus = (vit_stats and vit_stats.max_hp_bonus) or 0
 
-	local target_max = 100 + (M.card_max_hp_bonus or 0) + (vit_lvl * 20)
+	local target_max = BASE_MAX_HEALTH + (M.card_max_hp_bonus or 0) + vit_hp_bonus
 	if target_max > M.max_health then
 		local diff = target_max - M.max_health
 		M.max_health = target_max
@@ -248,8 +259,9 @@ function M.apply_skill_effects()
 		M.health = math.min(M.max_health, M.health)
 	end
 
-	local haste_lvl = M.get_skill_level("haste")
-	M.swift_speed_mult = 1.0 + haste_lvl * 0.04
+	local haste_stats = skills_data.get_stats("haste", M.get_skill_level("haste"))
+	M.swift_speed_mult = (haste_stats and haste_stats.move_speed_mult) or 1.0
+	M.sword_spin_mult = (haste_stats and haste_stats.spin_speed_mult) or 1.0
 end
 
 function M.unlock_skill(id)
@@ -258,7 +270,9 @@ function M.unlock_skill(id)
 		return false, reason
 	end
 
-	M.skill_points = M.skill_points - 1
+	local skill = skills_data.CATALOG[id]
+	local cost = (skill and skill.cost) or 1
+	M.skill_points = M.skill_points - cost
 	local next_lvl = M.get_skill_level(id) + 1
 	M.skills[id] = next_lvl
 
@@ -270,8 +284,8 @@ function M.reset()
 	M.enemies = {}
 	M.paused = false
 	M.dead = false
-	M.health = 100
-	M.max_health = 100
+	M.health = BASE_MAX_HEALTH
+	M.max_health = BASE_MAX_HEALTH
 	M.level = 1
 	M.xp = 0
 	M.xp_next = 65
@@ -285,7 +299,10 @@ function M.reset()
 		shield_barrier = 0,
 	}
 	M.card_max_hp_bonus = 0
-	M.magnet_radius = 50
+	M.card_weapon_damage_bonus = 0
+	M.card_weapon_spin_mult = 1.0
+	M.card_knockback_bonus = 0
+	M.magnet_radius = skills_data.BASE_MAGNET_RADIUS
 	M.fire_aura_level = 0
 	M.frost_aura_level = 0
 	M.aura_radiance_level = 0
@@ -294,6 +311,7 @@ function M.reset()
 	M.thunder_level = 0
 	M.regen_rate = 0
 	M.swift_speed_mult = 1.0
+	M.sword_spin_mult = 1.0
 end
 
 return M

@@ -7,10 +7,7 @@ local ENEMY_SPEED_BY_LEVEL = { 52, 57, 63, 69, 76, 83, 90, 98, 106 }
 local ENEMY_DAMAGE_BY_LEVEL = { 5, 7, 9, 11, 14, 17, 21, 25, 30 }
 
 local BASE_SPAWN_INTERVAL = 1.8
-local MIN_SPAWN_INTERVAL = 1.0
-local SPAWN_ACCELERATION = 0.001
 local CHEST_DROP_CHANCE = 0.10
-local MAX_ACTIVE_ENEMIES = 12
 
 local function is_finite_number(value)
 	return value == value and value > -10000 and value < 10000
