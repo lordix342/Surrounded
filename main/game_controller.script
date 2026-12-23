@@ -184,8 +184,14 @@ local function spawn_enemy(self)
 	for i = 1, spawn_count do
 		local pos = vmath.vector3(spawn_pos.x, spawn_pos.y, spawn_pos.z)
 		if spawn_count > 1 then
-			pos.x = pos.x + (math.random() - 0.5) * 28
-			pos.y = pos.y + (math.random() - 0.5) * 28
+			local cand = vmath.vector3(
+				spawn_pos.x + (math.random() - 0.5) * 28,
+				spawn_pos.y + (math.random() - 0.5) * 28,
+				spawn_pos.z
+			)
+			if pathfinding.is_walkable_world(cand) then
+				pos = cand
+			end
 		end
 		local props = {
 			enemy_type = enemy_type,
@@ -439,7 +445,8 @@ function on_message(self, message_id, message)
 		for _ = 1, count do
 			local ang = math.random() * math.pi * 2
 			local r = 28 + math.random() * 20
-			local p = vmath.vector3(base_pos.x + math.cos(ang) * r, base_pos.y + math.sin(ang) * r, 0.05)
+			local cand = vmath.vector3(base_pos.x + math.cos(ang) * r, base_pos.y + math.sin(ang) * r, 0.05)
+			local p = pathfinding.is_walkable_world(cand) and cand or vmath.vector3(base_pos.x, base_pos.y, 0.05)
 			local eid = factory.create(self.factory_components[1], p, nil, {
 				enemy_type = ehash,
 				enemy_level = 9,

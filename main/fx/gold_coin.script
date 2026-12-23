@@ -31,7 +31,7 @@ function update(self, dt)
 	-- Gentle spinning coin glint (horizontal scale wobble)
 	self.anim_time = self.anim_time + dt
 	local sx = 0.55 + 0.45 * math.abs(math.cos(self.anim_time * 4.5))
-	go.set("#sprite", "scale.x", sx)
+	go.set("#sprite", "scale", vmath.vector3(sx, 1.0, 1.0))
 
 	local ok, hero_pos = pcall(go.get_position, self.hero_url)
 	if not ok or not hero_pos then

@@ -524,7 +524,7 @@ local function select_tree_node(self, skill_id)
 end
 
 local function show_skill_tree(self)
-	if game_state.dead then
+	if game_state.dead or self.victory_showing then
 		return
 	end
 
@@ -606,7 +606,7 @@ local function pick_random_upgrades()
 end
 
 local function show_upgrades(self)
-	if game_state.dead or self.skill_tree_showing then
+	if game_state.dead or self.victory_showing or self.skill_tree_showing then
 		return
 	end
 
@@ -1008,18 +1008,7 @@ function on_input(self, action_id, action)
 		end
 	end
 
-	-- Victory modal
-	self.victory_showing = false
-	self.victory_root = gui.get_node("victory_root")
-	self.victory_stats = gui.get_node("victory_stats")
-	self.victory_endless_btn = gui.get_node("victory_endless_btn")
-	self.victory_endless_label = gui.get_node("victory_endless_label")
-	self.victory_shop_btn = gui.get_node("victory_shop_btn")
-	self.victory_shop_label = gui.get_node("victory_shop_label")
-	self.victory_newrun_btn = gui.get_node("victory_newrun_btn")
-	self.victory_newrun_label = gui.get_node("victory_newrun_label")
-
-	-- Permanent Gold Shop modal (can open from Hero Select or Game Over)
+	-- Permanent Gold Shop modal (can open from Hero Select, Victory, or Game Over)
 	if self.shop_showing then
 		if action_id == hash("pause_toggle") and action.pressed then
 			close_shop(self)
@@ -1104,7 +1093,7 @@ function on_input(self, action_id, action)
 	end
 
 	if action_id == hash("pause_toggle") and action.pressed then
-		if not game_state.dead and not self.upgrade_showing and not self.skill_tree_showing then
+		if not game_state.dead and not self.victory_showing and not self.upgrade_showing and not self.skill_tree_showing then
 			set_paused(self, not game_state.paused)
 		end
 		return true

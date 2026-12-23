@@ -223,11 +223,11 @@ function update(self, dt)
 		end
 	end
 
-	-- Bat flutter animation
+	-- Bat wing-flap animation (uses sprite scale, never invalid sprite position property)
 	if self.is_bat then
 		self.anim_time = (self.anim_time or 0) + dt
-		local bob = math.sin(self.anim_time * 13.0) * 2.5
-		go.set("#sprite", "position.y", bob)
+		local flap = math.sin(self.anim_time * 15.0)
+		go.set("#sprite", "scale", vmath.vector3(1.0 + 0.14 * flap, 1.0 - 0.12 * flap, 1.0))
 	end
 
 	-- Archer ranged attack AI (keeps distance, telegraphs shot, lets player dodge)
