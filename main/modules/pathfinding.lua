@@ -143,6 +143,39 @@ function M.init(tilemap_url, force_rebuild)
 		end
 	end
 
+	-- Flood-fill from hero spawn tile (0, 0) so exterior void tiles and sealed rooms are never treated as walkable
+	local sx, sy = tile_to_grid(0, 0)
+	if is_grid_walkable(sx, sy) then
+		local visited = {}
+		for gy = 1, HEIGHT do
+			visited[gy] = {}
+		end
+		local qx, qy = { sx }, { sy }
+		visited[sy][sx] = true
+		local head, tail = 1, 1
+		while head <= tail do
+			local cx, cy = qx[head], qy[head]
+			head = head + 1
+			local nx, ny
+			nx, ny = cx + 1, cy
+			if nx <= WIDTH and grid_walkable[ny][nx] and not visited[ny][nx] then visited[ny][nx] = true; tail = tail + 1; qx[tail] = nx; qy[tail] = ny end
+			nx, ny = cx - 1, cy
+			if nx >= 1 and grid_walkable[ny][nx] and not visited[ny][nx] then visited[ny][nx] = true; tail = tail + 1; qx[tail] = nx; qy[tail] = ny end
+			nx, ny = cx, cy + 1
+			if ny <= HEIGHT and grid_walkable[ny][nx] and not visited[ny][nx] then visited[ny][nx] = true; tail = tail + 1; qx[tail] = nx; qy[tail] = ny end
+			nx, ny = cx, cy - 1
+			if ny >= 1 and grid_walkable[ny][nx] and not visited[ny][nx] then visited[ny][nx] = true; tail = tail + 1; qx[tail] = nx; qy[tail] = ny end
+		end
+		for gy = 1, HEIGHT do
+			for gx = 1, WIDTH do
+				if grid_walkable[gy][gx] and not visited[gy][gx] then
+					grid_walkable[gy][gx] = false
+					map_data[(gy - 1) * WIDTH + gx] = 0
+				end
+			end
+		end
+	end
+
 	if astar then
 		local direction = astar.DIRECTION_EIGHT
 		local allocate = WIDTH * HEIGHT

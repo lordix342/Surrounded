@@ -253,7 +253,13 @@
     - Після перемоги: **`+150 G`** бонус (масштабується `Golden Charm`), 5 золотих монет, збереження `victories` у `meta_progression.lua`, модальне вікно **`VICTORY!`** з вибором **`ENDLESS`**, **`SHOP`** і **`NEW RUN`**.
     - У `Endless Mode` активуються циклічні посилені міні-боси кожні `50с`, а при подальшій смерті дозберігається дельта золота, кілів і рекордів (`commit_endless_progress`).
   - [x] **3 Безшовні біоми, Вівтарі, Погодні небезпеки та фікс дропу**:
-    - Перефарбовано 2 унікальні тайлсети (`tilemap_desert.png`, `tilemap_frost.png`) зі збереженням ID тайлів і колізій (`desert_tile_source.tilesource`, `frost_tile_source.tilesource`, `desert_arena.tilemap`, `frost_arena.tilemap`). Збільшено `max_tile_count` у `game.project` до `120000`.
+    - Створено **2 нові кастомні піксель-арт тайлсети** (`tilemap_desert.png`, `tilemap_frost.png`) зі своїми стінами, лавою/льодовиковими каналами, колонами, обелісками, жаровнями, урнами, кактусами, засніженими ялинками, крижаними кристалами, банерами, мозаїками та медальйонами (`desert_tile_source.tilesource`, `frost_tile_source.tilesource`).
+    - Побудовано **3 унікальні арени**:
+      - `DARK CRYPT` (`new_arena.tilemap`) — оригінальне підземелля з кімнатами та коридорами.
+      - `SCORCHED RUINS` (`desert_arena.tilemap`) — восьмикутний Колізей із центральною Сонячною площею, 4 лавовими басейнами та кардинальними мостами.
+      - `FROZEN CITADEL` (`frost_arena.tilemap`) — асиметричний Льодовиковий Собор із піднятою Північною Тронною Залою (`OVERLORD MALAKOR`), 4 крижаними каналами та бастіонами.
+    - Додано BFS flood-fill у `pathfinding.lua` від `(0, 0)` (зовнішня порожнеча і запечатані кімнати ніколи не стають прохідними) та окремі `spawn_points` / `boss_spawn_tile` під кожну арену.
+    - Збільшено `max_tile_count` у `game.project` до `120000`.
     - Створено `main/modules/biomes_data.lua`: `DARK CRYPT` (1/3), `SCORCHED RUINS` (2/3, `INFERNO WARLORD` з 6-снарядним залпом + `lava_geyser`), `FROZEN CITADEL` (3/3, `OVERLORD MALAKOR` + `frost_storm`). По `3 хв` (`180с`) на біом, множники золота (`1.0 / 1.35 / 1.65`) та бонус шансу скринь.
     - Додано атмосферні частинки (`ambient_particle.go/.script`), інтерактивні вівтарі (`shrine.go/.script`, `shrine_altar.png`, `shrine.wav`: `+50% HP`, `+75 XP` або `TREASURE`), та небезпеки арени (`hazard.go/.script`, `fx_hazard_circle.png`).
     - Додано модальне вікно `biome_clear_root` (`STAGE CLEARED!`) із миттєвим збереженням нагород + `[FIRST CLEAR!]`, відкриттям `SHOP` між біомами (живе оновлення бонусів через `refresh_meta_bonuses()`), кнопкою `NEXT BIOME`, індикатором `biome_label` у HUD та `BIOMES: X/3` на екрані вибору героя.

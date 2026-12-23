@@ -78,6 +78,9 @@ M.BY_ID = {
 			hero_damage = 18,
 			enemy_damage = 30,
 		},
+		spawn_points = {
+			{ -33, 0 }, { 33, 0 }, { 0, 25 }, { 0, -25 }, { 28, -20 },
+		},
 		enemies = {
 			normal = 0.14, slime = 0.08, bat = 0.20, skeleton = 0.10,
 			eye = 0.18, zombie = 0.06, golem = 0.08, archer = 0.16,
@@ -121,6 +124,10 @@ M.BY_ID = {
 			hero_damage = 10,
 			enemy_damage = 22,
 		},
+		spawn_points = {
+			{ 0, 24 }, { 0, -28 }, { -35, 0 }, { 35, 0 }, { 0, -19 },
+		},
+		boss_spawn_tile = { 0, 24 },
 		enemies = {
 			normal = 0.10, slime = 0.08, bat = 0.12, skeleton = 0.16,
 			eye = 0.10, zombie = 0.12, golem = 0.20, archer = 0.12,

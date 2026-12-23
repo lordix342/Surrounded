@@ -151,16 +151,32 @@ local function find_safe_spawn_near(center, min_r, max_r)
 	return pathfinding.get_nearest_walkable_world(center)
 end
 
-local function spawn_boss(self, boss_type_str, hp_val, speed_val, dmg_val, is_biome_boss, has_volley, boss_label_id)
-	local factory_index = math.random(1, #self.factory_components)
+local function pick_spawn_world_pos(self, factory_index, force_boss_tile)
+	local biome = self.current_biome
+	if force_boss_tile and biome and biome.boss_spawn_tile then
+		local t = biome.boss_spawn_tile
+		return pathfinding.get_nearest_walkable_world(vmath.vector3(t[1] * 16 + 8, t[2] * 16 + 8, 0.06))
+	end
+	if biome and biome.spawn_points and #biome.spawn_points > 0 then
+		local sp = biome.spawn_points[math.random(1, #biome.spawn_points)]
+		return pathfinding.get_nearest_walkable_world(vmath.vector3(sp[1] * 16 + 8, sp[2] * 16 + 8, 0.05))
+	end
 	local raw_pos = go.get_world_position(self.factory_roots[factory_index])
 	if not is_finite_vector3(raw_pos) then
+		return nil
+	end
+	return pathfinding.get_nearest_walkable_world(raw_pos)
+end
+
+local function spawn_boss(self, boss_type_str, hp_val, speed_val, dmg_val, is_biome_boss, has_volley, boss_label_id)
+	local factory_index = math.random(1, #self.factory_components)
+	local bhash = type(boss_type_str) == "string" and hash(boss_type_str) or boss_type_str
+	local spawn_pos = pick_spawn_world_pos(self, factory_index, bhash == hash("boss_final"))
+	if not spawn_pos or not is_finite_vector3(spawn_pos) then
 		return
 	end
-	local spawn_pos = pathfinding.get_nearest_walkable_world(raw_pos)
 	spawn_pos.z = 0.06
 
-	local bhash = type(boss_type_str) == "string" and hash(boss_type_str) or boss_type_str
 	local props = {
 		enemy_type = bhash,
 		enemy_level = 9,
@@ -185,11 +201,10 @@ local function spawn_enemy(self)
 	end
 
 	local factory_index = math.random(1, #self.factory_components)
-	local raw_pos = go.get_world_position(self.factory_roots[factory_index])
-	if not is_finite_vector3(raw_pos) then
+	local spawn_pos = pick_spawn_world_pos(self, factory_index, false)
+	if not spawn_pos or not is_finite_vector3(spawn_pos) then
 		return
 	end
-	local spawn_pos = pathfinding.get_nearest_walkable_world(raw_pos)
 	spawn_pos.z = 0.05
 
 	local level = pick_enemy_level(self.elapsed_time)
