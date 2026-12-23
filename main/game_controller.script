@@ -292,6 +292,9 @@ local function clear_arena_entities(self)
 	game_state.for_each_enemy(function(enemy_id)
 		pcall(msg.post, enemy_id, "despawn_biome_clear")
 	end)
+	game_state.for_each_pickup(function(pickup_id)
+		pcall(msg.post, pickup_id, "despawn_biome_clear")
+	end)
 	if self.active_shrine_id then
 		pcall(msg.post, self.active_shrine_id, "despawn_biome_clear")
 		self.active_shrine_id = nil

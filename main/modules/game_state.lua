@@ -10,6 +10,7 @@ local M = {}
 local BASE_MAX_HEALTH = 100
 
 M.enemies = {}
+M.pickups = {}
 M.active_bosses = {}
 M.boss_order_counter = 0
 
@@ -211,6 +212,24 @@ end
 
 function M.for_each_enemy(callback)
 	for id, _ in pairs(M.enemies) do
+		callback(id)
+	end
+end
+
+function M.register_pickup(id)
+	if id then
+		M.pickups[id] = true
+	end
+end
+
+function M.unregister_pickup(id)
+	if id then
+		M.pickups[id] = nil
+	end
+end
+
+function M.for_each_pickup(callback)
+	for id, _ in pairs(M.pickups) do
 		callback(id)
 	end
 end
@@ -495,6 +514,7 @@ end
 
 function M.reset()
 	M.enemies = {}
+	M.pickups = {}
 	M.active_bosses = {}
 	M.boss_order_counter = 0
 	M.selecting_hero = true

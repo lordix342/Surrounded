@@ -2,10 +2,16 @@ local game_state = require("main.modules.game_state")
 
 local FADE_DURATION = 5
 local OPEN_DISTANCE = 16
+local LIFETIME = 35.0
+local BLINK_START = 30.0
 
 function init(self)
+	self.id = go.get_id()
+	game_state.register_pickup(self.id)
 	self.opened = false
+	self.removed = false
 	self.fade_timer = 0
+	self.age = 0
 	self.hero_url = msg.url("/hero_ob")
 
 	local pos = go.get_position()
@@ -13,17 +19,25 @@ function init(self)
 	go.set_position(pos)
 end
 
+function final(self)
+	game_state.unregister_pickup(self.id or go.get_id())
+end
+
 local function open_chest(self)
-	if self.opened then
+	if self.opened or self.removed then
 		return
 	end
 	self.opened = true
+	go.set("#sprite", "tint.w", 1.0)
 	sprite.play_flipbook("#sprite", hash("chest_open"))
 	msg.post(self.hero_url, "chest_opened")
 	print("Chest opened")
 end
 
 function update(self, dt)
+	if self.removed then
+		return
+	end
 	if not game_state.is_running() and not self.opened then
 		return
 	end
@@ -35,6 +49,21 @@ function update(self, dt)
 		delta.z = 0
 		if vmath.length(delta) <= OPEN_DISTANCE then
 			open_chest(self)
+			return
+		end
+
+		self.age = self.age + dt
+		if self.age >= LIFETIME then
+			self.removed = true
+			game_state.unregister_pickup(self.id)
+			go.delete()
+			return
+		end
+		if self.age >= BLINK_START then
+			local t = (self.age - BLINK_START) / (LIFETIME - BLINK_START)
+			local freq = 8.0 + t * 18.0
+			local blink = (math.sin(self.age * freq) > 0) and 1.0 or 0.22
+			go.set("#sprite", "tint.w", blink)
 		end
 		return
 	end
@@ -47,6 +76,16 @@ function update(self, dt)
 	go.set("#sprite", "tint.w", alpha)
 
 	if self.fade_timer >= FADE_DURATION then
+		self.removed = true
+		game_state.unregister_pickup(self.id)
+		go.delete()
+	end
+end
+
+function on_message(self, message_id)
+	if message_id == hash("despawn_biome_clear") and not self.removed then
+		self.removed = true
+		game_state.unregister_pickup(self.id)
 		go.delete()
 	end
 end

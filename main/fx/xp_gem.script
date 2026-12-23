@@ -4,12 +4,17 @@ go.property("xp_value", 10)
 
 local PICKUP_DISTANCE = 15
 local BASE_MAGNET_SPEED = 180
+local LIFETIME = 20.0
+local BLINK_START = 16.0
 
 function init(self)
+	self.id = go.get_id()
+	game_state.register_pickup(self.id)
 	self.hero_url = msg.url("/hero_ob")
 	self.collected = false
 	self.speed = 0
 	self.is_magnetized = false
+	self.age = 0
 
 	local pos = go.get_position()
 	pos.z = 0.07
@@ -20,6 +25,10 @@ function init(self)
 	local pop_dy = (math.random() - 0.5) * 16
 	local target_pos = vmath.vector3(pos.x + pop_dx, pos.y + pop_dy, pos.z)
 	go.animate(".", "position", go.PLAYBACK_ONCE_FORWARD, target_pos, go.EASING_OUTQUAD, 0.25)
+end
+
+function final(self)
+	game_state.unregister_pickup(self.id or go.get_id())
 end
 
 function update(self, dt)
@@ -41,6 +50,7 @@ function update(self, dt)
 
 	if dist <= PICKUP_DISTANCE then
 		self.collected = true
+		game_state.unregister_pickup(self.id)
 		msg.post(self.hero_url, "add_xp", { amount = self.xp_value })
 		go.animate(".", "scale", go.PLAYBACK_ONCE_FORWARD, vmath.vector3(0, 0, 1), go.EASING_INBACK, 0.08, 0, function()
 			go.delete()
@@ -49,12 +59,38 @@ function update(self, dt)
 	end
 
 	if dist <= magnet_radius or self.is_magnetized then
-		self.is_magnetized = true
+		if not self.is_magnetized then
+			self.is_magnetized = true
+			go.set("#sprite", "tint.w", 1.0)
+		end
 		self.speed = self.speed + 600 * dt
 		local move_dist = (BASE_MAGNET_SPEED + self.speed) * dt
 		local dir = delta / math.max(0.001, dist)
 		my_pos = my_pos + dir * math.min(dist, move_dist)
 		my_pos.z = 0.07
 		go.set_position(my_pos)
+		return
+	end
+
+	self.age = self.age + dt
+	if self.age >= LIFETIME then
+		self.collected = true
+		game_state.unregister_pickup(self.id)
+		go.delete()
+		return
+	end
+	if self.age >= BLINK_START then
+		local t = (self.age - BLINK_START) / (LIFETIME - BLINK_START)
+		local freq = 10.0 + t * 18.0
+		local blink = (math.sin(self.age * freq) > 0) and 1.0 or 0.22
+		go.set("#sprite", "tint.w", blink)
+	end
+end
+
+function on_message(self, message_id)
+	if message_id == hash("despawn_biome_clear") and not self.collected then
+		self.collected = true
+		game_state.unregister_pickup(self.id)
+		go.delete()
 	end
 end
