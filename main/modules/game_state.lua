@@ -40,6 +40,7 @@ M.skills = {}
 -- Card Chest Upgrades tracking
 M.card_upgrades = {
 	extra_sword = 0,
+	dagger_volley = 0,
 	move_speed = 0,
 	max_hp = 0,
 	spin_speed = 0,
@@ -50,6 +51,7 @@ M.card_max_hp_bonus = 0
 M.card_weapon_damage_bonus = 0
 M.card_weapon_spin_mult = 1.0
 M.card_knockback_bonus = 0
+M.dagger_level = 0
 
 -- Skill Tree Max Levels
 M.SKILL_MAX_LEVELS = {}
@@ -88,6 +90,12 @@ function M.apply_hero(hero_id)
 	if h.starting_skill then
 		M.skills[h.starting_skill] = 1
 	end
+
+	M.dagger_level = h.starting_dagger_level or 0
+	if not M.card_upgrades then
+		M.card_upgrades = {}
+	end
+	M.card_upgrades.dagger_volley = M.dagger_level
 
 	M.max_health = h.max_hp
 	M.health = h.max_hp
@@ -222,6 +230,9 @@ function M.record_card_upgrade(id)
 		local kb_add = (card and card.knockback_add) or 3
 		M.card_weapon_damage_bonus = count * dmg_add
 		M.card_knockback_bonus = count * kb_add
+	elseif id == "dagger_volley" then
+		local max_lvl = M.CARD_MAX_LEVELS.dagger_volley or 5
+		M.dagger_level = math.min(max_lvl, count)
 	end
 end
 
@@ -392,6 +403,7 @@ function M.reset()
 	M.skills = {}
 	M.card_upgrades = {
 		extra_sword = 0,
+		dagger_volley = 0,
 		move_speed = 0,
 		max_hp = 0,
 		spin_speed = 0,
@@ -401,6 +413,7 @@ function M.reset()
 	M.card_weapon_damage_bonus = 0
 	M.card_weapon_spin_mult = 1.0
 	M.card_knockback_bonus = 0
+	M.dagger_level = 0
 	M.magnet_radius = skills_data.BASE_MAGNET_RADIUS
 	M.fire_aura_level = 0
 	M.frost_aura_level = 0

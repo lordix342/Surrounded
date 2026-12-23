@@ -1,0 +1,55 @@
+local game_state = require("main.modules.game_state")
+
+go.property("dir_x", 1.0)
+go.property("dir_y", 0.0)
+go.property("speed", 165.0)
+go.property("damage", 8)
+go.property("lifetime", 2.6)
+
+function init(self)
+	self.age = 0
+	self.dead = false
+	self.hero_url = msg.url("/hero_ob")
+	local pos = go.get_position()
+	pos.z = 0.21
+	go.set_position(pos)
+end
+
+function update(self, dt)
+	if self.dead or not game_state.is_running() then
+		return
+	end
+
+	self.age = self.age + dt
+	if self.age >= self.lifetime then
+		self.dead = true
+		go.delete()
+		return
+	end
+
+	local pos = go.get_position()
+	pos.x = pos.x + self.dir_x * self.speed * dt
+	pos.y = pos.y + self.dir_y * self.speed * dt
+	pos.z = 0.21
+	go.set_position(pos)
+end
+
+function on_message(self, message_id, message)
+	if self.dead or not game_state.is_running() then
+		return
+	end
+
+	if message_id == hash("collision_response") or message_id == hash("contact_point_response") then
+		if message.other_group == hash("walls") then
+			self.dead = true
+			go.delete()
+			return
+		end
+
+		if message.other_group == hash("default") then
+			self.dead = true
+			msg.post(self.hero_url, "enemy_hit", { damage = self.damage or 6 })
+			go.delete()
+		end
+	end
+end

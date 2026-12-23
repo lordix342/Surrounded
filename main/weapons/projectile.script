@@ -1,0 +1,75 @@
+local game_state = require("main.modules.game_state")
+
+go.property("dir_x", 1.0)
+go.property("dir_y", 0.0)
+go.property("speed", 300.0)
+go.property("damage", 14)
+go.property("pierce", 1)
+go.property("knockback_bonus", 0.0)
+go.property("lifetime", 1.8)
+
+function init(self)
+	self.age = 0
+	self.remaining_pierce = math.max(1, math.floor(self.pierce or 1))
+	self.hit_ids = {}
+	self.dead = false
+	local pos = go.get_position()
+	pos.z = 0.22
+	go.set_position(pos)
+end
+
+function update(self, dt)
+	if self.dead or not game_state.is_running() then
+		return
+	end
+
+	self.age = self.age + dt
+	if self.age >= self.lifetime then
+		self.dead = true
+		go.delete()
+		return
+	end
+
+	local pos = go.get_position()
+	pos.x = pos.x + self.dir_x * self.speed * dt
+	pos.y = pos.y + self.dir_y * self.speed * dt
+	pos.z = 0.22
+	go.set_position(pos)
+end
+
+function on_message(self, message_id, message)
+	if self.dead or not game_state.is_running() then
+		return
+	end
+
+	if message_id == hash("collision_response") or message_id == hash("contact_point_response") then
+		if message.other_group == hash("walls") then
+			self.dead = true
+			go.delete()
+			return
+		end
+
+		if message.other_group == hash("enemy") then
+			local enemy_id = message.other_id
+			local key = tostring(enemy_id)
+			if self.hit_ids[key] then
+				return
+			end
+			self.hit_ids[key] = true
+
+			local dmg, is_crit = game_state.roll_crit(self.damage)
+			msg.post(enemy_id, "weapon_hit", {
+				damage = dmg,
+				is_crit = is_crit,
+				source_pos = go.get_position(),
+				knockback_bonus = self.knockback_bonus or 0,
+			})
+
+			self.remaining_pierce = self.remaining_pierce - 1
+			if self.remaining_pierce <= 0 then
+				self.dead = true
+				go.delete()
+			end
+		end
+	end
+end

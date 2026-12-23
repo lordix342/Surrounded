@@ -62,6 +62,15 @@ images {
   image: "/assets/enemies/enemy_zombie.png"
 }
 images {
+  image: "/assets/enemies/enemy_bat.png"
+}
+images {
+  image: "/assets/enemies/enemy_golem.png"
+}
+images {
+  image: "/assets/enemies/enemy_archer.png"
+}
+images {
   image: "/assets/weapons/chest_closed.png"
 }
 images {
@@ -83,6 +92,12 @@ images {
   image: "/assets/weapons/weapon_5.png"
 }
 images {
+  image: "/assets/weapons/proj_dagger.png"
+}
+images {
+  image: "/assets/weapons/proj_arrow_enemy.png"
+}
+images {
   image: "/assets/cards/card_sword.png"
 }
 images {
@@ -99,6 +114,9 @@ images {
 }
 images {
   image: "/assets/cards/card_shield.png"
+}
+images {
+  image: "/assets/cards/card_dagger.png"
 }
 images {
   image: "/assets/skills/skill_fire_aura.png"

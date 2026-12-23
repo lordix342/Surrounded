@@ -64,8 +64,9 @@ M.BY_ID = {
 		crit_mult = 1.9,
 		skill_cd_mult = 0.95,
 		starting_skill = nil,
-		passive = "25% Crit  |  +25% Spin",
-		stats_text = "HP: 90\nSPD: 185\nDMG: +1\nCRIT: 25%\nBLADES: 2\nSPIN: 125%",
+		starting_dagger_level = 1,
+		passive = "Daggers Lv1  |  25% Crit  |  +25% Spin",
+		stats_text = "HP: 90\nSPD: 185\nDMG: +1\nCRIT: 25%\nBLADES: 2\nDAGGERS: LV1",
 	},
 	mage = {
 		id = "mage",

@@ -58,17 +58,39 @@ end
 
 local function pick_enemy_type(elapsed_time)
 	local r = math.random()
-	if r < 0.45 then
-		-- Spawns classic enemies enemy_1 through enemy_9 based on current level progression!
+	if elapsed_time < 20 then
+		if r < 0.35 then
+			return hash("normal")
+		elseif r < 0.53 then
+			return hash("slime")
+		elseif r < 0.68 then
+			return hash("bat")
+		elseif r < 0.80 then
+			return hash("skeleton")
+		elseif r < 0.90 then
+			return hash("eye")
+		else
+			return hash("zombie")
+		end
+	end
+
+	if r < 0.25 then
+		-- Classic enemies enemy_1 through enemy_9 based on level progression
 		return hash("normal")
-	elseif r < 0.60 then
+	elseif r < 0.37 then
 		return hash("slime")
-	elseif r < 0.74 then
+	elseif r < 0.51 then
+		return hash("bat")
+	elseif r < 0.62 then
 		return hash("skeleton")
-	elseif r < 0.88 then
+	elseif r < 0.72 then
 		return hash("eye")
-	else
+	elseif r < 0.81 then
 		return hash("zombie")
+	elseif r < 0.90 then
+		return hash("golem")
+	else
+		return hash("archer")
 	end
 end
 
@@ -142,19 +164,38 @@ local function spawn_enemy(self)
 		hp = math.floor(hp * 1.5)
 		speed = math.max(45, speed - 10)
 		damage = damage + 3
+	elseif enemy_type == hash("bat") then
+		hp = math.max(6, math.floor(hp * 0.48))
+		speed = speed + 28
+		damage = math.max(3, math.floor(damage * 0.75))
+	elseif enemy_type == hash("golem") then
+		hp = math.floor(hp * 2.35)
+		speed = math.max(34, math.floor(speed * 0.62))
+		damage = math.floor(damage * 1.4) + 2
+	elseif enemy_type == hash("archer") then
+		hp = math.floor(hp * 0.85)
+		speed = math.max(44, speed - 6)
+		damage = math.max(5, damage)
 	end
 
-	local props = {
-		enemy_type = enemy_type,
-		enemy_level = level,
-		max_hp = hp,
-		move_speed = speed,
-		contact_damage = damage,
-	}
-
-	local enemy_id = factory.create(self.factory_components[factory_index], spawn_pos, nil, props)
-	if enemy_id then
-		self.active_enemy_count = self.active_enemy_count + 1
+	local spawn_count = (enemy_type == hash("bat")) and math.min(math.random(2, 3), max_enemies - self.active_enemy_count) or 1
+	for i = 1, spawn_count do
+		local pos = vmath.vector3(spawn_pos.x, spawn_pos.y, spawn_pos.z)
+		if spawn_count > 1 then
+			pos.x = pos.x + (math.random() - 0.5) * 28
+			pos.y = pos.y + (math.random() - 0.5) * 28
+		end
+		local props = {
+			enemy_type = enemy_type,
+			enemy_level = level,
+			max_hp = hp,
+			move_speed = speed,
+			contact_damage = damage,
+		}
+		local enemy_id = factory.create(self.factory_components[factory_index], pos, nil, props)
+		if enemy_id then
+			self.active_enemy_count = self.active_enemy_count + 1
+		end
 	end
 end
 
@@ -320,6 +361,42 @@ function on_message(self, message_id, message)
 		return
 	end
 
+	if message_id == hash("spawn_projectile") then
+		local p = message.position
+		if p and is_finite_vector3(p) then
+			local dx = message.dir_x or 1.0
+			local dy = message.dir_y or 0.0
+			local rot = vmath.quat_rotation_z(math.atan2(dy, dx))
+			factory.create("#projectile_factory", vmath.vector3(p.x, p.y, 0.22), rot, {
+				dir_x = dx,
+				dir_y = dy,
+				speed = message.speed or 300.0,
+				damage = message.damage or 14,
+				pierce = message.pierce or 1,
+				knockback_bonus = message.knockback_bonus or 0.0,
+				lifetime = message.lifetime or 1.8,
+			})
+		end
+		return
+	end
+
+	if message_id == hash("spawn_enemy_projectile") then
+		local p = message.position
+		if p and is_finite_vector3(p) then
+			local dx = message.dir_x or 1.0
+			local dy = message.dir_y or 0.0
+			local rot = vmath.quat_rotation_z(math.atan2(dy, dx))
+			factory.create("#enemy_projectile_factory", vmath.vector3(p.x, p.y, 0.21), rot, {
+				dir_x = dx,
+				dir_y = dy,
+				speed = message.speed or 165.0,
+				damage = message.damage or 8,
+				lifetime = message.lifetime or 2.6,
+			})
+		end
+		return
+	end
+
 	if message_id == hash("enemy_killed") then
 		self.active_enemy_count = math.max(0, self.active_enemy_count - 1)
 		self.enemy_kills = self.enemy_kills + 1
@@ -338,7 +415,8 @@ function on_message(self, message_id, message)
 				local elvl = message.level or 1
 				local base_xp = 4 + (elvl - 1) * 2
 				local overtime_mult = 1.0 + math.min(0.5, (math.max(0, self.elapsed_time - 90) / 180.0) * 0.35)
-				local total_xp = math.floor(base_xp * overtime_mult)
+				local xp_mult = message.xp_mult or 1
+				local total_xp = math.floor(base_xp * overtime_mult * xp_mult)
 				factory.create("#xp_factory", gem_pos, nil, { xp_value = total_xp })
 			end
 		end

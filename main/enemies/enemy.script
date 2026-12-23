@@ -76,6 +76,29 @@ local function apply_enemy_visual(self)
 		self.base_scale = 1.0
 		go.set_scale(vmath.vector3(1.0, 1.0, 1.0))
 		print("VISUAL APPLIED: enemy_zombie")
+	elseif self.enemy_type == hash("bat") then
+		sprite.play_flipbook("#sprite", hash("enemy_bat"))
+		self.base_scale = 0.90
+		self.is_bat = true
+		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
+		print("VISUAL APPLIED: enemy_bat")
+	elseif self.enemy_type == hash("golem") then
+		sprite.play_flipbook("#sprite", hash("enemy_golem"))
+		self.base_scale = 1.25
+		self.is_golem = true
+		self.kb_resist = 0.38
+		self.xp_mult = 2
+		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
+		print("VISUAL APPLIED: enemy_golem")
+	elseif self.enemy_type == hash("archer") then
+		sprite.play_flipbook("#sprite", hash("enemy_archer"))
+		self.base_scale = 1.0
+		self.is_archer = true
+		self.shoot_cooldown = 1.8 + math.random() * 0.9
+		self.telegraph_timer = 0
+		self.aim_dir = nil
+		go.set_scale(vmath.vector3(1.0, 1.0, 1.0))
+		print("VISUAL APPLIED: enemy_archer")
 	else
 		local level = clamp_enemy_level(self.enemy_level)
 		sprite.play_flipbook("#sprite", hash("enemy_" .. tostring(level)))
@@ -95,6 +118,7 @@ function init(self)
 	self.path = {}
 	self.path_index = 1
 	self.path_timer = math.random() * 0.2
+	self.anim_time = math.random() * 6.28
 	self.is_dying = false
 
 	game_state.register_enemy(self.id)
@@ -130,6 +154,66 @@ function update(self, dt)
 	local my_pos = go.get_position()
 	if not is_finite_vector3(hero_pos) or not is_finite_vector3(my_pos) then
 		return
+	end
+
+	-- Bat flutter animation
+	if self.is_bat then
+		self.anim_time = (self.anim_time or 0) + dt
+		local bob = math.sin(self.anim_time * 13.0) * 2.5
+		go.set("#sprite", "position.y", bob)
+	end
+
+	-- Archer ranged attack AI (keeps distance, telegraphs shot, lets player dodge)
+	if self.is_archer then
+		local to_hero = hero_pos - my_pos
+		to_hero.z = 0
+		local dist_hero = vmath.length(to_hero)
+		self.shoot_cooldown = math.max(0, (self.shoot_cooldown or 2.5) - dt)
+
+		if self.telegraph_timer and self.telegraph_timer > 0 then
+			self.telegraph_timer = self.telegraph_timer - dt
+			local pulse = 0.5 + 0.5 * math.sin(self.telegraph_timer * 28.0)
+			go.set("#sprite", "tint", vmath.vector4(1.4 + 1.1 * pulse, 0.55, 0.4, 1.0))
+			if self.telegraph_timer <= 0 then
+				go.set("#sprite", "tint", vmath.vector4(1, 1, 1, 1))
+				local dir = self.aim_dir
+				if not dir or vmath.length(dir) < 0.01 then
+					dir = (dist_hero > 0.01) and (to_hero / dist_hero) or vmath.vector3(1, 0, 0)
+				end
+				msg.post("/controller", "spawn_enemy_projectile", {
+					position = my_pos,
+					dir_x = dir.x,
+					dir_y = dir.y,
+					speed = 165,
+					damage = self.contact_damage,
+				})
+				self.shoot_cooldown = 2.6 + math.random() * 0.5
+				self.aim_dir = nil
+			end
+			return
+		end
+
+		if dist_hero <= 220 and dist_hero >= 100 then
+			if self.shoot_cooldown <= 0 and dist_hero > 1 then
+				self.aim_dir = to_hero / dist_hero
+				self.telegraph_timer = 0.55
+			end
+			return
+		elseif dist_hero < 100 and dist_hero > 1 then
+			-- Slowly kite back when player pushes close
+			local away = -to_hero / dist_hero
+			local back_speed = (self.move_speed or 45) * 0.55
+			if self.slow_timer and self.slow_timer > 0 then
+				self.slow_timer = self.slow_timer - dt
+				back_speed = back_speed * (self.slow_factor or 0.6)
+			end
+			local next_pos = my_pos + away * back_speed * dt
+			next_pos.z = 0.05
+			if is_finite_vector3(next_pos) then
+				go.set_position(next_pos)
+			end
+			return
+		end
 	end
 
 	-- Periodic path recalculation
@@ -279,7 +363,9 @@ function on_message(self, message_id, message, sender)
 		if kb_len > 0.001 then
 			kb_dir = kb_dir / kb_len
 			local kb_bonus = message.knockback_bonus or 0
-			local force = self.is_boss and (3.0 + kb_bonus * 0.3) or (10.0 + kb_bonus)
+			local resist = self.kb_resist or (self.is_boss and 0.3 or 1.0)
+			local base_force = self.is_boss and 3.0 or (self.is_golem and 4.0 or 10.0)
+			local force = base_force + kb_bonus * resist
 			local kb_pos = my_pos + kb_dir * force
 			kb_pos.z = my_pos.z
 			if is_finite_vector3(kb_pos) then
@@ -302,6 +388,7 @@ function on_message(self, message_id, message, sender)
 				enemy_id = self.id,
 				is_boss = self.is_boss or false,
 				boss_name = self.boss_name,
+				xp_mult = self.xp_mult or 1,
 			})
 			go.animate(".", "scale", go.PLAYBACK_ONCE_FORWARD, vmath.vector3(0, 0, 1), go.EASING_INBACK, 0.14, 0, function()
 				go.delete()

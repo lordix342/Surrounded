@@ -70,3 +70,12 @@ embedded_components {
   "gain: 0.90\n"
   ""
 }
+embedded_components {
+  id: "sound_dagger"
+  type: "sound"
+  data: "sound: \"/assets/music/dagger_throw.wav\"\n"
+  "looping: 0\n"
+  "group: \"master\"\n"
+  "gain: 0.65\n"
+  ""
+}

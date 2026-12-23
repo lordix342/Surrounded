@@ -75,6 +75,18 @@ embedded_instances {
   "  data: \"prototype: \\\"/main/fx/lightning_fx.go\\\"\\n"
   "\"\n"
   "}\n"
+  "embedded_components {\n"
+  "  id: \"projectile_factory\"\n"
+  "  type: \"factory\"\n"
+  "  data: \"prototype: \\\"/main/weapons/projectile.go\\\"\\n"
+  "\"\n"
+  "}\n"
+  "embedded_components {\n"
+  "  id: \"enemy_projectile_factory\"\n"
+  "  type: \"factory\"\n"
+  "  data: \"prototype: \\\"/main/weapons/enemy_projectile.go\\\"\\n"
+  "\"\n"
+  "}\n"
   ""
 }
 embedded_instances {

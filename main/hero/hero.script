@@ -566,6 +566,52 @@ function update(self, dt)
 		end
 	end
 
+	-- Auto-Thrown Dagger Volley (Rogue starts Lv 1; all heroes can upgrade Lv 1-5 from chests)
+	local dagger_stats = upgrades_data.get_dagger_stats(game_state.dagger_level or 0)
+	if dagger_stats then
+		local dagger_cd = math.max(0.35, dagger_stats.cooldown * cd_mult)
+		self.dagger_timer = (self.dagger_timer or dagger_cd) - dt
+		if self.dagger_timer <= 0 then
+			local hpos = go.get_position()
+			local best_pos, best_dist = nil, dagger_stats.range
+			game_state.for_each_enemy(function(enemy_id)
+				local ok, epos = pcall(go.get_position, enemy_id)
+				if ok and epos then
+					local d = epos - hpos
+					d.z = 0
+					local len = vmath.length(d)
+					if len > 2 and len <= best_dist then
+						best_dist = len
+						best_pos = epos
+					end
+				end
+			end)
+			if best_pos then
+				self.dagger_timer = dagger_cd
+				local base_angle = math.atan2(best_pos.y - hpos.y, best_pos.x - hpos.x)
+				local count = dagger_stats.count
+				local spread_rad = math.rad(dagger_stats.spread_deg or 0)
+				local kb = (game_state.hero_knockback_bonus or 0) + (game_state.card_knockback_bonus or 0)
+				for i = 1, count do
+					local offset = (count > 1) and ((i - (count + 1) * 0.5) * spread_rad) or 0
+					local ang = base_angle + offset
+					msg.post("/controller", "spawn_projectile", {
+						position = hpos,
+						dir_x = math.cos(ang),
+						dir_y = math.sin(ang),
+						speed = dagger_stats.speed,
+						damage = dagger_stats.damage,
+						pierce = dagger_stats.pierce,
+						knockback_bonus = kb,
+					})
+				end
+				sound_manager.play_dagger()
+			else
+				self.dagger_timer = 0.15
+			end
+		end
+	end
+
 	-- Apply active screen shake to camera/hero position for current frame
 	if self.shake_time > 0 then
 		self.shake_time = self.shake_time - dt
@@ -601,6 +647,9 @@ function on_message(self, message_id, message)
 
 		if h.starting_skill == "lightning" then
 			self.lightning_timer = 0.6
+		end
+		if (h.starting_dagger_level or 0) > 0 then
+			self.dagger_timer = 0.4
 		end
 
 		notify_health()
@@ -740,6 +789,9 @@ function on_message(self, message_id, message)
 			local xp_amount = (card and card.xp_amount) or 50
 			msg.post(".", "add_xp", { amount = xp_amount })
 			print("UPGRADE: xp_surge -> +" .. tostring(xp_amount) .. " XP awarded")
+		elseif up_id == "dagger_volley" then
+			self.dagger_timer = 0.12
+			print("UPGRADE: dagger_volley -> Lv " .. tostring(game_state.dagger_level))
 		elseif up_id == "sunfire_blast" then
 			local blast_dmg = (card and card.damage) or 35
 			local hpos = go.get_position()

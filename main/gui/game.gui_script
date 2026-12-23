@@ -393,7 +393,7 @@ local function show_upgrades(self)
 			self.active_card_ids[i] = card.id
 			local slot = self.card_slots[i]
 			gui.set_text(slot.title, card.title)
-			gui.set_text(slot.desc, card.desc)
+			gui.set_text(slot.desc, upgrades_data.format_card_desc(card.id, game_state.get_card_upgrade_count(card.id)))
 			gui.play_flipbook(slot.icon, hash(card.icon))
 		end
 	end
