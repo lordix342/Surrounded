@@ -129,7 +129,67 @@ end
 
 local function show_pause(self, visible)
 	gui.set_enabled(self.pause_root, visible)
-	gui.set_enabled(self.pause_btn, not visible and not game_state.selecting_hero and not game_state.dead and not self.upgrade_showing and not self.skill_tree_showing)
+	gui.set_enabled(self.pause_btn, not visible and not game_state.selecting_hero and not game_state.dead and not self.victory_showing and not self.upgrade_showing and not self.skill_tree_showing)
+end
+
+local function show_victory(self, bonus_gold)
+	self.victory_showing = true
+	game_state.victory = true
+	game_state.set_paused(true)
+	sound_manager.play_evolution()
+
+	gui.set_enabled(self.pause_btn, false)
+	gui.set_enabled(self.pause_root, false)
+	gui.set_enabled(self.upgrade_root, false)
+	gui.set_enabled(self.skill_tree_root, false)
+	gui.set_enabled(self.boss_warning_root, false)
+	gui.set_enabled(self.boss_bars[1].root, false)
+	gui.set_enabled(self.boss_bars[2].root, false)
+	self.upgrade_showing = false
+	self.skill_tree_showing = false
+
+	local res
+	if not game_state.run_finalized then
+		game_state.run_finalized = true
+		game_state.banked_run_gold = math.floor(game_state.run_gold or 0)
+		game_state.banked_run_kills = math.floor(self.kills or 0)
+		res = meta_progression.finalize_run({
+			time = self.elapsed_time,
+			kills = self.kills,
+			gold = game_state.run_gold,
+			is_victory = true,
+		})
+	else
+		local saved = meta_progression.get_data()
+		res = {
+			best_time = saved.best_time,
+			best_kills = saved.best_kills,
+			total_gold = saved.gold,
+			victories = saved.victories or 1,
+		}
+	end
+
+	local hero_name = game_state.get_hero().name
+	local lines = {
+		"Overlord Malakor Has Fallen!",
+		string.format("Hero: %s   |   Victories: %d", hero_name, math.floor(res.victories or 1)),
+		string.format("Clear Time: %s   |   Kills: %d", format_mmss(self.elapsed_time), math.floor(self.kills or 0)),
+		string.format("Damage Dealt: %d   |   Evolutions: %d/%d", math.floor(game_state.run_damage_dealt or 0), game_state.get_evolution_count(), #evolutions_data.ORDER),
+		string.format("Victory Bonus: +%d G   |   Run Gold: +%d G", math.floor(bonus_gold or 0), math.floor(game_state.run_gold or 0)),
+		string.format("Banked Gold: %d G", math.floor(res.total_gold or 0)),
+	}
+	gui.set_text(self.victory_stats, table.concat(lines, "\n"))
+	gui.set_enabled(self.victory_root, true)
+	refresh_shop_visuals(self)
+end
+
+local function enter_endless_mode(self)
+	self.victory_showing = false
+	game_state.endless_mode = true
+	gui.set_enabled(self.victory_root, false)
+	game_state.set_paused(false)
+	gui.set_enabled(self.pause_btn, true)
+	show_boss_banner(self, "ENDLESS MODE BEGINS!", 2.8, true)
 end
 
 local function show_death(self, visible)
@@ -139,38 +199,57 @@ local function show_death(self, visible)
 		gui.set_enabled(self.pause_root, false)
 		gui.set_enabled(self.upgrade_root, false)
 		gui.set_enabled(self.skill_tree_root, false)
+		gui.set_enabled(self.victory_root, false)
 		gui.set_enabled(self.boss_warning_root, false)
 		gui.set_enabled(self.boss_bars[1].root, false)
 		gui.set_enabled(self.boss_bars[2].root, false)
 		self.upgrade_showing = false
 		self.skill_tree_showing = false
+		self.victory_showing = false
 
+		local res
 		if not game_state.run_finalized then
 			game_state.run_finalized = true
-			local res = meta_progression.finalize_run({
+			game_state.banked_run_gold = math.floor(game_state.run_gold or 0)
+			game_state.banked_run_kills = math.floor(self.kills or 0)
+			res = meta_progression.finalize_run({
 				time = self.elapsed_time,
 				kills = self.kills,
 				gold = game_state.run_gold,
+				is_victory = false,
 			})
-			local hero_name = game_state.get_hero().name
-			local time_tag = res.is_new_best_time and " [NEW BEST!]" or ""
-			local kill_tag = res.is_new_best_kills and " [NEW BEST!]" or ""
-			local lines = {
-				string.format("Hero: %s   (Best: %s / %d kills)", hero_name, format_mmss(res.best_time), res.best_kills),
-				string.format("Time Survived: %s%s", format_mmss(self.elapsed_time), time_tag),
-				string.format("Enemies Slain: %d%s   |   Bosses: %d", math.floor(self.kills or 0), kill_tag, math.floor(game_state.run_bosses_killed or 0)),
-				string.format("Damage Dealt: %d   |   Evolutions: %d/%d", math.floor(game_state.run_damage_dealt or 0), game_state.get_evolution_count(), #evolutions_data.ORDER),
-				string.format("Gold Earned: +%d G", math.floor(game_state.run_gold or 0)),
-				string.format("Banked Gold: %d G", math.floor(res.total_gold or 0)),
-			}
-			gui.set_text(self.death_stats, table.concat(lines, "\n"))
-			refresh_shop_visuals(self)
+		else
+			-- Player died in Endless Mode after already finalizing Victory: save only delta!
+			local extra_gold = math.max(0, math.floor(game_state.run_gold or 0) - math.floor(game_state.banked_run_gold or 0))
+			local extra_kills = math.max(0, math.floor(self.kills or 0) - math.floor(game_state.banked_run_kills or 0))
+			game_state.banked_run_gold = math.floor(game_state.run_gold or 0)
+			game_state.banked_run_kills = math.floor(self.kills or 0)
+			res = meta_progression.commit_endless_progress({
+				time = self.elapsed_time,
+				kills = self.kills,
+				extra_gold = extra_gold,
+				extra_kills = extra_kills,
+			})
 		end
+
+		local hero_name = game_state.get_hero().name
+		local time_tag = res.is_new_best_time and " [NEW BEST!]" or ""
+		local kill_tag = res.is_new_best_kills and " [NEW BEST!]" or ""
+		local lines = {
+			string.format("Hero: %s   (Best: %s / %d kills)", hero_name, format_mmss(res.best_time), res.best_kills),
+			string.format("Time Survived: %s%s", format_mmss(self.elapsed_time), time_tag),
+			string.format("Enemies Slain: %d%s   |   Bosses: %d", math.floor(self.kills or 0), kill_tag, math.floor(game_state.run_bosses_killed or 0)),
+			string.format("Damage Dealt: %d   |   Evolutions: %d/%d", math.floor(game_state.run_damage_dealt or 0), game_state.get_evolution_count(), #evolutions_data.ORDER),
+			string.format("Gold Earned: +%d G", math.floor(game_state.run_gold or 0)),
+			string.format("Banked Gold: %d G", math.floor(res.total_gold or 0)),
+		}
+		gui.set_text(self.death_stats, table.concat(lines, "\n"))
+		refresh_shop_visuals(self)
 	end
 end
 
 local function set_paused(self, paused)
-	if game_state.selecting_hero or game_state.dead or self.upgrade_showing or self.skill_tree_showing then
+	if game_state.selecting_hero or game_state.dead or self.victory_showing or self.upgrade_showing or self.skill_tree_showing then
 		return
 	end
 	game_state.set_paused(paused)
@@ -225,7 +304,8 @@ local function refresh_hero_select_visuals(self)
 	end
 
 	local saved = meta_progression.get_data()
-	local best_str = string.format("BEST: %s  |  %d KILLS  |  GOLD: %d", format_mmss(saved.best_time), math.floor(saved.best_kills or 0), math.floor(saved.gold or 0))
+	local vic_str = ((saved.victories or 0) > 0) and string.format("  |  WINS: %d", math.floor(saved.victories)) or ""
+	local best_str = string.format("BEST: %s  |  %d KILLS  |  GOLD: %d%s", format_mmss(saved.best_time), math.floor(saved.best_kills or 0), math.floor(saved.gold or 0), vic_str)
 	if self.hero_subtitle then
 		gui.set_text(self.hero_subtitle, best_str .. "   (Keys 1-4 / Enter)")
 	end
@@ -588,7 +668,7 @@ local function resize_overlays(self)
 		self.last_win_h = win_h
 		local max_dim = math.max(4000, math.max(win_w, win_h) * 4)
 		local overlay_size = vmath.vector3(max_dim, max_dim, 0)
-		local overlays = { self.pause_root, self.death_root, self.upgrade_root, self.skill_tree_root, self.hero_select_root, self.shop_root }
+		local overlays = { self.pause_root, self.death_root, self.upgrade_root, self.skill_tree_root, self.hero_select_root, self.victory_root, self.shop_root }
 		for _, node in ipairs(overlays) do
 			if node then
 				gui.set_size(node, overlay_size)
@@ -641,6 +721,17 @@ function init(self)
 	self.hero_play_btn = gui.get_node("hero_play_btn")
 	self.hero_play_label = gui.get_node("hero_play_label")
 	self.hero_passive_label = gui.get_node("hero_passive_label")
+
+	-- Victory modal
+	self.victory_showing = false
+	self.victory_root = gui.get_node("victory_root")
+	self.victory_stats = gui.get_node("victory_stats")
+	self.victory_endless_btn = gui.get_node("victory_endless_btn")
+	self.victory_endless_label = gui.get_node("victory_endless_label")
+	self.victory_shop_btn = gui.get_node("victory_shop_btn")
+	self.victory_shop_label = gui.get_node("victory_shop_label")
+	self.victory_newrun_btn = gui.get_node("victory_newrun_btn")
+	self.victory_newrun_label = gui.get_node("victory_newrun_label")
 
 	-- Permanent Gold Shop
 	self.shop_showing = false
@@ -791,6 +882,7 @@ function init(self)
 	gui.set_enabled(self.skill_tree_root, false)
 	gui.set_enabled(self.tooltip_root, false)
 	gui.set_enabled(self.shop_root, false)
+	gui.set_enabled(self.victory_root, false)
 	gui.set_enabled(self.boss_warning_root, false)
 	gui.set_enabled(self.boss_bars[1].root, false)
 	gui.set_enabled(self.boss_bars[2].root, false)
@@ -879,7 +971,14 @@ function on_message(self, message_id, message)
 	end
 
 	if message_id == hash("boss_warning") then
-		show_boss_banner(self, "BOSS INCOMING: " .. tostring(message.title or "MINI-BOSS"), message.duration or 3.5, false)
+		local title = tostring(message.title or "MINI-BOSS")
+		local banner_text = message.raw and title or (title:find("ENRAGED") and title or ("BOSS INCOMING: " .. title))
+		show_boss_banner(self, banner_text, message.duration or 3.5, false)
+		return
+	end
+
+	if message_id == hash("victory") then
+		show_victory(self, message.bonus_gold or 150)
 		return
 	end
 
@@ -908,6 +1007,17 @@ function on_input(self, action_id, action)
 			return true
 		end
 	end
+
+	-- Victory modal
+	self.victory_showing = false
+	self.victory_root = gui.get_node("victory_root")
+	self.victory_stats = gui.get_node("victory_stats")
+	self.victory_endless_btn = gui.get_node("victory_endless_btn")
+	self.victory_endless_label = gui.get_node("victory_endless_label")
+	self.victory_shop_btn = gui.get_node("victory_shop_btn")
+	self.victory_shop_label = gui.get_node("victory_shop_label")
+	self.victory_newrun_btn = gui.get_node("victory_newrun_btn")
+	self.victory_newrun_label = gui.get_node("victory_newrun_label")
 
 	-- Permanent Gold Shop modal (can open from Hero Select or Game Over)
 	if self.shop_showing then
@@ -1139,7 +1249,28 @@ function on_input(self, action_id, action)
 		return true
 	end
 
-	-- 3. Game over / retry / shop interaction
+	-- 3. Victory modal interaction (Endless / Shop / New Run)
+	if self.victory_showing then
+		if gui.pick_node(self.victory_endless_btn, action.x, action.y)
+			or gui.pick_node(self.victory_endless_label, action.x, action.y) then
+			enter_endless_mode(self)
+			return true
+		end
+		if gui.pick_node(self.victory_shop_btn, action.x, action.y)
+			or gui.pick_node(self.victory_shop_label, action.x, action.y) then
+			open_shop(self)
+			return true
+		end
+		if gui.pick_node(self.victory_newrun_btn, action.x, action.y)
+			or gui.pick_node(self.victory_newrun_label, action.x, action.y) then
+			game_state.reset()
+			sys.reboot()
+			return true
+		end
+		return true
+	end
+
+	-- 4. Game over / retry / shop interaction
 	if game_state.dead then
 		if gui.pick_node(self.death_shop_btn, action.x, action.y)
 			or gui.pick_node(self.death_shop_label, action.x, action.y) then

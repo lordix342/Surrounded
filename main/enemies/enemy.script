@@ -39,6 +39,20 @@ local function apply_enemy_visual(self)
 		self.is_boss = true
 		self.boss_name = heroes_data.BOSS_INFO.boss_death_knight.name
 		self.boss_sprite = heroes_data.BOSS_INFO.boss_death_knight.sprite
+	elseif self.enemy_type == hash("boss_final") then
+		sprite.play_flipbook("#sprite", hash("boss_final"))
+		self.base_scale = 1.85
+		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
+		self.is_boss = true
+		self.is_final_boss = true
+		self.kb_resist = 0.15
+		self.boss_phase = 1
+		self.barrage_timer = 3.2
+		self.telegraph_timer = 0
+		self.summon_timer = 8.5
+		self.spiral_offset = 0
+		self.boss_name = heroes_data.BOSS_INFO.boss_final.name
+		self.boss_sprite = heroes_data.BOSS_INFO.boss_final.sprite
 	elseif self.enemy_type == hash("boss_necromancer") then
 		sprite.play_flipbook("#sprite", hash("boss_necromancer"))
 		self.base_scale = 1.35
@@ -149,6 +163,64 @@ function update(self, dt)
 	-- Always tick slow timer down so frozen archers thaw properly
 	if self.slow_timer and self.slow_timer > 0 then
 		self.slow_timer = math.max(0, self.slow_timer - dt)
+	end
+
+	-- Final Boss Multi-Phase Attack Patterns (Overlord Malakor)
+	if self.is_final_boss then
+		local enraged = (self.boss_phase == 2)
+		self.barrage_timer = (self.barrage_timer or 4.0) - dt
+		self.summon_timer = (self.summon_timer or 9.0) - dt
+
+		if self.summon_timer <= 0 then
+			self.summon_timer = enraged and 8.0 or 9.5
+			local roll = math.random()
+			if enraged and roll < 0.35 then
+				msg.post("/controller", "boss_summon", { type = "archer", count = 1, position = my_pos })
+			elseif enraged and roll < 0.60 then
+				msg.post("/controller", "boss_summon", { type = "golem", count = 1, position = my_pos })
+			else
+				msg.post("/controller", "boss_summon", { type = "bat", count = enraged and 3 or 2, position = my_pos })
+			end
+		end
+
+		if self.telegraph_timer and self.telegraph_timer > 0 then
+			self.telegraph_timer = self.telegraph_timer - dt
+			local pulse = 0.5 + 0.5 * math.sin(self.telegraph_timer * 24.0)
+			go.set("#sprite", "tint", vmath.vector4(1.5 + 1.2 * pulse, 0.55 + 0.35 * pulse, 0.35, 1.0))
+			if self.telegraph_timer <= 0 then
+				local base_tint = enraged and vmath.vector4(1.35, 0.72, 0.65, 1.0) or vmath.vector4(1, 1, 1, 1)
+				go.set("#sprite", "tint", base_tint)
+				local bolt_count = enraged and 8 or 6
+				local bolt_speed = enraged and 168 or 148
+				local step_ang = (math.pi * 2) / bolt_count
+				self.spiral_offset = (self.spiral_offset or 0) + (enraged and 0.35 or 0.25)
+				for i = 0, bolt_count - 1 do
+					local ang = self.spiral_offset + i * step_ang
+					msg.post("/controller", "spawn_enemy_projectile", {
+						position = my_pos,
+						dir_x = math.cos(ang),
+						dir_y = math.sin(ang),
+						speed = bolt_speed,
+						damage = math.max(12, math.floor(self.contact_damage * 0.75)),
+						lifetime = 3.2,
+					})
+				end
+				msg.post("/controller", "spawn_lightning_fx", {
+					kind = "ring",
+					position = my_pos,
+					r = 2.4,
+					g = 0.45,
+					b = 0.25,
+					scale_mult = enraged and 2.1 or 1.6,
+				})
+				sound_manager.play_lightning()
+				self.barrage_timer = enraged and 3.2 or 4.2
+			end
+			return
+		elseif self.barrage_timer <= 0 then
+			self.telegraph_timer = enraged and 0.55 or 0.65
+			return
+		end
 	end
 
 	-- Bat flutter animation
@@ -345,6 +417,24 @@ function on_message(self, message_id, message, sender)
 			game_state.update_boss_hp(self.id, self.hp)
 		end
 
+		-- Final Boss Phase 2 Enrage Transition at 50% HP
+		if self.is_final_boss and self.boss_phase == 1 and self.hp > 0 and self.hp <= (self.max_hp * 0.5) then
+			self.boss_phase = 2
+			self.move_speed = self.move_speed * 1.18
+			self.barrage_timer = 0.4
+			go.set("#sprite", "tint", vmath.vector4(1.35, 0.72, 0.65, 1.0))
+			msg.post("/controller", "spawn_lightning_fx", {
+				kind = "ring",
+				position = go.get_position(),
+				r = 2.6,
+				g = 0.35,
+				b = 0.2,
+				scale_mult = 2.8,
+			})
+			sound_manager.play_boss_warning()
+			msg.post("/gui#gui", "boss_warning", { title = "MALAKOR IS ENRAGED!", duration = 3.0 })
+		end
+
 		local my_pos = go.get_position()
 
 		-- 1. Spawn floating damage number
@@ -397,6 +487,7 @@ function on_message(self, message_id, message, sender)
 				level = self.enemy_level,
 				enemy_id = self.id,
 				is_boss = self.is_boss or false,
+				is_final_boss = self.is_final_boss or false,
 				is_golem = self.is_golem or false,
 				boss_name = self.boss_name,
 				xp_mult = self.xp_mult or 1,

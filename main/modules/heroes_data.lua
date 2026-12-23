@@ -22,6 +22,10 @@ M.BOSS_INFO = {
 		name = "DEATH KNIGHT",
 		sprite = "boss_death_knight",
 	},
+	boss_final = {
+		name = "OVERLORD MALAKOR",
+		sprite = "boss_final",
+	},
 }
 
 M.BY_ID = {

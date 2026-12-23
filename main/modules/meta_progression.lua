@@ -55,6 +55,7 @@ local data = {
 	best_kills = 0,
 	total_runs = 0,
 	total_kills = 0,
+	victories = 0,
 	muted = false,
 	upgrades = {
 		hp = 0,
@@ -90,6 +91,7 @@ local function ensure_loaded()
 		data.best_kills = math.floor(sanitize_number(saved.best_kills, 0))
 		data.total_runs = math.floor(sanitize_number(saved.total_runs, 0))
 		data.total_kills = math.floor(sanitize_number(saved.total_kills, 0))
+		data.victories = math.floor(sanitize_number(saved.victories, 0))
 		data.muted = saved.muted == true
 
 		if type(saved.upgrades) == "table" then
@@ -195,6 +197,7 @@ function M.finalize_run(stats)
 	local run_time = sanitize_number(stats and stats.time, 0)
 	local run_kills = math.floor(sanitize_number(stats and stats.kills, 0))
 	local run_gold = math.floor(sanitize_number(stats and stats.gold, 0))
+	local is_victory = (stats and stats.is_victory) == true
 
 	local is_new_best_time = run_time > (data.best_time or 0)
 	local is_new_best_kills = run_kills > (data.best_kills or 0)
@@ -209,6 +212,9 @@ function M.finalize_run(stats)
 	data.gold = (data.gold or 0) + run_gold
 	data.total_runs = (data.total_runs or 0) + 1
 	data.total_kills = (data.total_kills or 0) + run_kills
+	if is_victory then
+		data.victories = (data.victories or 0) + 1
+	end
 	M.save()
 
 	return {
@@ -219,6 +225,36 @@ function M.finalize_run(stats)
 		total_gold = data.gold,
 		total_runs = data.total_runs,
 		total_kills = data.total_kills,
+		victories = data.victories,
+	}
+end
+
+function M.commit_endless_progress(stats)
+	ensure_loaded()
+	local run_time = sanitize_number(stats and stats.time, 0)
+	local run_kills = math.floor(sanitize_number(stats and stats.kills, 0))
+	local extra_gold = math.floor(sanitize_number(stats and stats.extra_gold, 0))
+	local extra_kills = math.floor(sanitize_number(stats and stats.extra_kills, 0))
+
+	local is_new_best_time = run_time > (data.best_time or 0)
+	local is_new_best_kills = run_kills > (data.best_kills or 0)
+	if is_new_best_time then
+		data.best_time = run_time
+	end
+	if is_new_best_kills then
+		data.best_kills = run_kills
+	end
+	data.gold = (data.gold or 0) + extra_gold
+	data.total_kills = (data.total_kills or 0) + extra_kills
+	M.save()
+
+	return {
+		is_new_best_time = is_new_best_time,
+		is_new_best_kills = is_new_best_kills,
+		best_time = data.best_time,
+		best_kills = data.best_kills,
+		total_gold = data.gold,
+		victories = data.victories or 0,
 	}
 end
 

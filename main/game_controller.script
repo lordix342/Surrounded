@@ -48,8 +48,10 @@ function init(self)
 	self.is_refilling = false
 	self.spawned_wave_bosses = {}
 	self.warned_wave_bosses = {}
+	self.final_boss_warned = false
+	self.final_boss_spawned = false
 	self.recurring_boss_warned = false
-	self.recurring_boss_timer = 60
+	self.recurring_boss_timer = 45
 	math.randomseed(os.time())
 	pathfinding.init(msg.url("/arena#game_arena"))
 	sound_manager.play_music()
@@ -208,9 +210,14 @@ local function boss_display_name(boss_hash)
 		return heroes_data.BOSS_INFO.boss_necromancer.name
 	elseif boss_hash == hash("boss_death_knight") then
 		return heroes_data.BOSS_INFO.boss_death_knight.name
+	elseif boss_hash == hash("boss_final") then
+		return heroes_data.BOSS_INFO.boss_final.name
 	end
 	return "MINI-BOSS"
 end
+
+local FINAL_BOSS_TIME = 360 -- 6:00
+local FINAL_BOSS_WARN_LEAD = 5.0
 
 -- Wave definitions with mid-wave mini-boss encounters
 local WAVES = {
@@ -250,9 +257,24 @@ function update(self, dt)
 		end
 	end
 
-	-- Recurring Mini-Boss encounters in endless late game (after 5 minutes)
-	self.recurring_boss_timer = (self.recurring_boss_timer or 60) - dt
-	if self.elapsed_time > 310 then
+	-- Final Boss Encounter (6:00 - Overlord Malakor)
+	if self.elapsed_time >= (FINAL_BOSS_TIME - FINAL_BOSS_WARN_LEAD) and not self.final_boss_warned then
+		self.final_boss_warned = true
+		sound_manager.play_boss_warning()
+		msg.post("/gui#gui", "boss_warning", {
+			title = "FINAL BOSS: " .. boss_display_name(hash("boss_final")),
+			duration = FINAL_BOSS_WARN_LEAD,
+			raw = true,
+		})
+	end
+	if self.elapsed_time >= FINAL_BOSS_TIME and not self.final_boss_spawned then
+		self.final_boss_spawned = true
+		spawn_boss(self, hash("boss_final"), 1650, 56, 32)
+	end
+
+	-- Recurring Mini-Boss encounters ONLY in Endless Mode (after defeating Overlord Malakor)
+	if game_state.final_boss_defeated then
+		self.recurring_boss_timer = (self.recurring_boss_timer or 45) - dt
 		if self.recurring_boss_timer <= BOSS_WARN_LEAD_TIME and not self.recurring_boss_warned then
 			self.recurring_boss_warned = true
 			local bosses = { hash("boss_hound"), hash("boss_necromancer"), hash("boss_death_knight") }
@@ -265,15 +287,15 @@ function update(self, dt)
 		end
 
 		if self.recurring_boss_timer <= 0 then
-			self.recurring_boss_timer = 55.0
+			self.recurring_boss_timer = 50.0
 			self.recurring_boss_warned = false
 			local bosses = { hash("boss_hound"), hash("boss_necromancer"), hash("boss_death_knight") }
 			local btype = self.next_recurring_boss or bosses[math.random(1, #bosses)]
 			self.next_recurring_boss = nil
-			local overtime = self.elapsed_time - 310
-			local boss_hp = math.floor(380 + overtime * 1.8)
-			local boss_dmg = math.floor(22 + overtime * 0.06)
-			spawn_boss(self, btype, boss_hp, 42, boss_dmg)
+			local overtime = math.max(0, self.elapsed_time - FINAL_BOSS_TIME)
+			local boss_hp = math.floor(420 + overtime * 2.1)
+			local boss_dmg = math.floor(24 + overtime * 0.06)
+			spawn_boss(self, btype, boss_hp, 46, boss_dmg)
 		end
 	end
 
@@ -399,6 +421,39 @@ function on_message(self, message_id, message)
 		return
 	end
 
+	if message_id == hash("boss_summon") then
+		local base_pos = message.position
+		if not base_pos or not is_finite_vector3(base_pos) then
+			return
+		end
+		local max_cap = get_max_enemies(self.elapsed_time) + 6
+		local count = math.min(message.count or 2, math.max(0, max_cap - self.active_enemy_count))
+		local stype = message.type or "bat"
+		local ehash = hash(stype)
+		local hp, spd, dmg = 38, 86, 14
+		if stype == "golem" then
+			hp, spd, dmg = 190, 52, 24
+		elseif stype == "archer" then
+			hp, spd, dmg = 78, 60, 18
+		end
+		for _ = 1, count do
+			local ang = math.random() * math.pi * 2
+			local r = 28 + math.random() * 20
+			local p = vmath.vector3(base_pos.x + math.cos(ang) * r, base_pos.y + math.sin(ang) * r, 0.05)
+			local eid = factory.create(self.factory_components[1], p, nil, {
+				enemy_type = ehash,
+				enemy_level = 9,
+				max_hp = hp,
+				move_speed = spd,
+				contact_damage = dmg,
+			})
+			if eid then
+				self.active_enemy_count = self.active_enemy_count + 1
+			end
+		end
+		return
+	end
+
 	if message_id == hash("enemy_killed") then
 		self.active_enemy_count = math.max(0, self.active_enemy_count - 1)
 		self.enemy_kills = self.enemy_kills + 1
@@ -413,7 +468,16 @@ function on_message(self, message_id, message)
 		if pos and is_finite_vector3(pos) then
 			local gem_pos = vmath.vector3(pos.x, pos.y, 0.07)
 			local gold_mult = game_state.meta_gold_mult or 1.0
-			if message.is_boss then
+			if message.is_final_boss then
+				local boss_gem_xp = 90
+				for _ = 1, 3 do
+					factory.create("#xp_factory", gem_pos, nil, { xp_value = boss_gem_xp })
+				end
+				for _ = 1, 5 do
+					local gval = math.max(1, math.floor(math.random(18, 25) * gold_mult + 0.5))
+					factory.create("#gold_factory", gem_pos, nil, { gold_value = gval })
+				end
+			elseif message.is_boss then
 				local boss_gem_xp = math.floor(45 + math.min(35, self.elapsed_time * 0.10))
 				for _ = 1, 2 do
 					factory.create("#xp_factory", gem_pos, nil, { xp_value = boss_gem_xp })
@@ -448,7 +512,13 @@ function on_message(self, message_id, message)
 			factory.create("#chest_factory", chest_pos)
 			print("Chest dropped" .. (message.is_boss and " (BOSS REWARD)" or ""))
 		end
-		if message.is_boss then
+		if message.is_final_boss then
+			game_state.final_boss_defeated = true
+			local gold_mult = game_state.meta_gold_mult or 1.0
+			local bonus_gold = math.floor(150 * gold_mult + 0.5)
+			game_state.add_run_gold(bonus_gold)
+			msg.post("/gui#gui", "victory", { bonus_gold = bonus_gold })
+		elseif message.is_boss then
 			msg.post("/gui#gui", "boss_defeated", { name = message.boss_name or "MINI-BOSS" })
 		end
 	end

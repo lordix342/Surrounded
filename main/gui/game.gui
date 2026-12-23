@@ -3101,6 +3101,229 @@ nodes {
   }
   color {
     x: 0.02
+    y: 0.05
+    z: 0.03
+  }
+  type: TYPE_BOX
+  id: "victory_root"
+  alpha: 0.82
+}
+nodes {
+  size {
+    x: 560.0
+    y: 410.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_panel"
+  id: "victory_panel"
+  parent: "victory_root"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+  alpha: 0.99
+}
+nodes {
+  position {
+    y: 158.0
+  }
+  size {
+    x: 420.0
+    y: 48.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_header"
+  id: "victory_header"
+  parent: "victory_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 12.0
+    y: 12.0
+    z: 12.0
+    w: 12.0
+  }
+}
+nodes {
+  size {
+    x: 380.0
+    y: 38.0
+  }
+  color {
+    x: 1.0
+    y: 0.88
+    z: 0.25
+  }
+  type: TYPE_TEXT
+  text: "VICTORY!"
+  font: "game_font_large"
+  id: "victory_title"
+  parent: "victory_header"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: 14.0
+  }
+  size {
+    x: 496.0
+    y: 210.0
+  }
+  color {
+    x: 0.94
+    y: 0.97
+    z: 0.95
+  }
+  type: TYPE_TEXT
+  text: "Overlord Malakor defeated!"
+  font: "game_font"
+  id: "victory_stats"
+  parent: "victory_panel"
+  inherit_alpha: true
+  line_break: true
+}
+nodes {
+  position {
+    x: -176.0
+    y: -144.0
+  }
+  size {
+    x: 162.0
+    y: 46.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_green"
+  id: "victory_endless_btn"
+  parent: "victory_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 152.0
+    y: 38.0
+  }
+  type: TYPE_TEXT
+  text: "ENDLESS"
+  font: "game_font"
+  id: "victory_endless_label"
+  parent: "victory_endless_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 0.0
+    y: -144.0
+  }
+  size {
+    x: 150.0
+    y: 46.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_gold"
+  id: "victory_shop_btn"
+  parent: "victory_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 140.0
+    y: 38.0
+  }
+  color {
+    x: 1.0
+    y: 0.9
+    z: 0.35
+  }
+  type: TYPE_TEXT
+  text: "SHOP"
+  font: "game_font"
+  id: "victory_shop_label"
+  parent: "victory_shop_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 176.0
+    y: -144.0
+  }
+  size {
+    x: 162.0
+    y: 46.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_dark"
+  id: "victory_newrun_btn"
+  parent: "victory_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 152.0
+    y: 38.0
+  }
+  type: TYPE_TEXT
+  text: "NEW RUN"
+  font: "game_font"
+  id: "victory_newrun_label"
+  parent: "victory_newrun_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 480.0
+    y: 320.0
+  }
+  size {
+    x: 3840.0
+    y: 2560.0
+  }
+  color {
+    x: 0.02
     y: 0.02
     z: 0.05
   }

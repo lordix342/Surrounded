@@ -80,6 +80,11 @@ M.run_bosses_killed = 0
 M.run_damage_dealt = 0
 M.run_time = 0
 M.run_finalized = false
+M.banked_run_gold = 0
+M.banked_run_kills = 0
+M.victory = false
+M.endless_mode = false
+M.final_boss_defeated = false
 M.meta_damage_bonus = 0
 M.meta_magnet_bonus = 0
 M.meta_chest_chance_bonus = 0
@@ -491,6 +496,11 @@ function M.reset()
 	M.run_damage_dealt = 0
 	M.run_time = 0
 	M.run_finalized = false
+	M.banked_run_gold = 0
+	M.banked_run_kills = 0
+	M.victory = false
+	M.endless_mode = false
+	M.final_boss_defeated = false
 	M.evolutions = {}
 	M.apply_hero(heroes_data.DEFAULT_HERO)
 end

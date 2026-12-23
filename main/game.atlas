@@ -50,6 +50,9 @@ images {
   image: "/assets/enemies/boss_hound.png"
 }
 images {
+  image: "/assets/enemies/boss_final.png"
+}
+images {
   image: "/assets/enemies/enemy_slime.png"
 }
 images {
