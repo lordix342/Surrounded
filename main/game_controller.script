@@ -225,6 +225,7 @@ function update(self, dt)
 		return
 	end
 
+	pathfinding.begin_frame()
 	self.elapsed_time = self.elapsed_time + dt
 	self.spawn_timer = self.spawn_timer - dt
 

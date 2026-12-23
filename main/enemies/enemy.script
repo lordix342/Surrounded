@@ -39,7 +39,6 @@ local function apply_enemy_visual(self)
 		self.is_boss = true
 		self.boss_name = heroes_data.BOSS_INFO.boss_death_knight.name
 		self.boss_sprite = heroes_data.BOSS_INFO.boss_death_knight.sprite
-		print("VISUAL APPLIED: boss_death_knight")
 	elseif self.enemy_type == hash("boss_necromancer") then
 		sprite.play_flipbook("#sprite", hash("boss_necromancer"))
 		self.base_scale = 1.35
@@ -47,7 +46,6 @@ local function apply_enemy_visual(self)
 		self.is_boss = true
 		self.boss_name = heroes_data.BOSS_INFO.boss_necromancer.name
 		self.boss_sprite = heroes_data.BOSS_INFO.boss_necromancer.sprite
-		print("VISUAL APPLIED: boss_necromancer")
 	elseif self.enemy_type == hash("boss_hound") then
 		sprite.play_flipbook("#sprite", hash("boss_hound"))
 		self.base_scale = 1.35
@@ -55,33 +53,27 @@ local function apply_enemy_visual(self)
 		self.is_boss = true
 		self.boss_name = heroes_data.BOSS_INFO.boss_hound.name
 		self.boss_sprite = heroes_data.BOSS_INFO.boss_hound.sprite
-		print("VISUAL APPLIED: boss_hound")
 	elseif self.enemy_type == hash("slime") then
 		sprite.play_flipbook("#sprite", hash("enemy_slime"))
 		self.base_scale = 1.0
 		go.set_scale(vmath.vector3(1.0, 1.0, 1.0))
-		print("VISUAL APPLIED: enemy_slime")
 	elseif self.enemy_type == hash("skeleton") then
 		sprite.play_flipbook("#sprite", hash("enemy_skeleton"))
 		self.base_scale = 1.0
 		go.set_scale(vmath.vector3(1.0, 1.0, 1.0))
-		print("VISUAL APPLIED: enemy_skeleton")
 	elseif self.enemy_type == hash("eye") then
 		sprite.play_flipbook("#sprite", hash("enemy_eye"))
 		self.base_scale = 1.0
 		go.set_scale(vmath.vector3(1.0, 1.0, 1.0))
-		print("VISUAL APPLIED: enemy_eye")
 	elseif self.enemy_type == hash("zombie") then
 		sprite.play_flipbook("#sprite", hash("enemy_zombie"))
 		self.base_scale = 1.0
 		go.set_scale(vmath.vector3(1.0, 1.0, 1.0))
-		print("VISUAL APPLIED: enemy_zombie")
 	elseif self.enemy_type == hash("bat") then
 		sprite.play_flipbook("#sprite", hash("enemy_bat"))
 		self.base_scale = 0.90
 		self.is_bat = true
 		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
-		print("VISUAL APPLIED: enemy_bat")
 	elseif self.enemy_type == hash("golem") then
 		sprite.play_flipbook("#sprite", hash("enemy_golem"))
 		self.base_scale = 1.25
@@ -89,7 +81,6 @@ local function apply_enemy_visual(self)
 		self.kb_resist = 0.38
 		self.xp_mult = 2
 		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
-		print("VISUAL APPLIED: enemy_golem")
 	elseif self.enemy_type == hash("archer") then
 		sprite.play_flipbook("#sprite", hash("enemy_archer"))
 		self.base_scale = 1.0
@@ -98,7 +89,6 @@ local function apply_enemy_visual(self)
 		self.telegraph_timer = 0
 		self.aim_dir = nil
 		go.set_scale(vmath.vector3(1.0, 1.0, 1.0))
-		print("VISUAL APPLIED: enemy_archer")
 	else
 		local level = clamp_enemy_level(self.enemy_level)
 		sprite.play_flipbook("#sprite", hash("enemy_" .. tostring(level)))
@@ -156,6 +146,11 @@ function update(self, dt)
 		return
 	end
 
+	-- Always tick slow timer down so frozen archers thaw properly
+	if self.slow_timer and self.slow_timer > 0 then
+		self.slow_timer = math.max(0, self.slow_timer - dt)
+	end
+
 	-- Bat flutter animation
 	if self.is_bat then
 		self.anim_time = (self.anim_time or 0) + dt
@@ -204,7 +199,6 @@ function update(self, dt)
 			local away = -to_hero / dist_hero
 			local back_speed = (self.move_speed or 45) * 0.55
 			if self.slow_timer and self.slow_timer > 0 then
-				self.slow_timer = self.slow_timer - dt
 				back_speed = back_speed * (self.slow_factor or 0.6)
 			end
 			local next_pos = my_pos + away * back_speed * dt
@@ -216,17 +210,33 @@ function update(self, dt)
 		end
 	end
 
-	-- Periodic path recalculation
+	-- Periodic path recalculation (adaptive interval + LOS shortcut + frame budget)
 	self.path_timer = self.path_timer - dt
 	if self.path_timer <= 0 or not self.path or #self.path == 0 or self.path_index > #self.path then
-		self.path_timer = 0.35 + math.random() * 0.1
-		local new_path = pathfinding.get_path(my_pos, hero_pos)
-		if new_path and #new_path > 0 then
-			self.path = new_path
-			self.path_index = 1
-		elseif not self.path or #self.path == 0 or self.path_index > #self.path then
-			self.path = { hero_pos }
-			self.path_index = 1
+		local to_hero = hero_pos - my_pos
+		to_hero.z = 0
+		local dist_hero = vmath.length(to_hero)
+		local new_path, deferred = pathfinding.get_path(my_pos, hero_pos)
+		if deferred then
+			-- Frame A* budget reached: keep existing path and retry shortly
+			self.path_timer = 0.06 + math.random() * 0.06
+			if not self.path or #self.path == 0 or self.path_index > #self.path then
+				self.path = { hero_pos }
+				self.path_index = 1
+			end
+		else
+			if dist_hero > 280 then
+				self.path_timer = 0.65 + math.random() * 0.20
+			else
+				self.path_timer = 0.35 + math.random() * 0.12
+			end
+			if new_path and #new_path > 0 then
+				self.path = new_path
+				self.path_index = 1
+			elseif not self.path or #self.path == 0 or self.path_index > #self.path then
+				self.path = { hero_pos }
+				self.path_index = 1
+			end
 		end
 	end
 
@@ -249,7 +259,6 @@ function update(self, dt)
 		local dir = to_target / dist
 		local current_speed = self.move_speed
 		if self.slow_timer and self.slow_timer > 0 then
-			self.slow_timer = self.slow_timer - dt
 			current_speed = current_speed * (self.slow_factor or 0.6)
 		end
 		local step = current_speed * dt
