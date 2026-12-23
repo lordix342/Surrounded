@@ -88,3 +88,12 @@ embedded_components {
   "gain: 0.60\n"
   ""
 }
+embedded_components {
+  id: "sound_evolution"
+  type: "sound"
+  data: "sound: \"/assets/music/evolution.wav\"\n"
+  "looping: 0\n"
+  "group: \"master\"\n"
+  "gain: 0.92\n"
+  ""
+}

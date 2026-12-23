@@ -375,6 +375,7 @@ function on_message(self, message_id, message)
 				pierce = message.pierce or 1,
 				knockback_bonus = message.knockback_bonus or 0.0,
 				lifetime = message.lifetime or 1.8,
+				is_storm = message.is_storm and true or false,
 			})
 		end
 		return

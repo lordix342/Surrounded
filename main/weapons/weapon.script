@@ -1,4 +1,5 @@
 local game_state = require("main.modules.game_state")
+local evolutions_data = require("main.modules.evolutions_data")
 local sound_manager = require("main.modules.sound_manager")
 
 local HIT_INTERVAL = 0.25
@@ -45,13 +46,16 @@ local function setup_slot(self, slot_index, slot_count, keep_phase)
 end
 
 local function get_effective_damage(self)
+	local evo_bonus = game_state.has_evolution("blade_storm") and evolutions_data.BY_ID.blade_storm.damage_bonus or 0
 	return (self.base_damage or DAMAGE_BY_LEVEL[1])
 		+ (game_state.hero_weapon_damage_bonus or 0)
 		+ (game_state.card_weapon_damage_bonus or 0)
+		+ evo_bonus
 end
 
 local function get_effective_radius(self)
-	return (self.radius or RADIUS_BY_LEVEL[1]) * (game_state.hero_weapon_radius_mult or 1.0)
+	local evo_mult = game_state.has_evolution("blade_storm") and evolutions_data.BY_ID.blade_storm.radius_mult or 1.0
+	return (self.radius or RADIUS_BY_LEVEL[1]) * (game_state.hero_weapon_radius_mult or 1.0) * evo_mult
 end
 
 local function get_effective_rotation_speed(self)
@@ -59,7 +63,8 @@ local function get_effective_rotation_speed(self)
 	local hero_mult = game_state.hero_weapon_spin_mult or 1.0
 	local card_mult = game_state.card_weapon_spin_mult or 1.0
 	local skill_mult = game_state.sword_spin_mult or 1.0
-	return base * hero_mult * card_mult * skill_mult
+	local evo_mult = game_state.has_evolution("blade_storm") and evolutions_data.BY_ID.blade_storm.spin_mult or 1.0
+	return base * hero_mult * card_mult * skill_mult * evo_mult
 end
 
 function init(self)
@@ -84,6 +89,11 @@ function update(self, dt)
 	end
 
 	self.angle = self.angle + get_effective_rotation_speed(self) * dt
+
+	if game_state.has_evolution("blade_storm") and not self.storm_tinted then
+		self.storm_tinted = true
+		go.set("#sprite", "tint", vmath.vector4(1.5, 1.32, 0.65, 1.0))
+	end
 
 	local hero_pos = go.get_position(self.hero_url)
 	if not is_finite_vector3(hero_pos) then

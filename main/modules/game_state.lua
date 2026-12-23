@@ -2,6 +2,7 @@ local skills_data = require("main.modules.skills_data")
 local upgrades_data = require("main.modules.upgrades_data")
 local heroes_data = require("main.modules.heroes_data")
 local meta_progression = require("main.modules.meta_progression")
+local evolutions_data = require("main.modules.evolutions_data")
 
 local M = {}
 
@@ -83,6 +84,38 @@ M.meta_damage_bonus = 0
 M.meta_magnet_bonus = 0
 M.meta_chest_chance_bonus = 0
 M.meta_gold_mult = 1.0
+M.evolutions = {}
+
+function M.has_evolution(id)
+	return M.evolutions and M.evolutions[id] == true
+end
+
+function M.get_evolution_count()
+	local n = 0
+	for _, v in pairs(M.evolutions or {}) do
+		if v then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+function M.check_evolutions()
+	if not M.evolutions then
+		M.evolutions = {}
+	end
+	local newly_unlocked = {}
+	for _, evo_id in ipairs(evolutions_data.ORDER) do
+		if not M.evolutions[evo_id] then
+			local def = evolutions_data.BY_ID[evo_id]
+			if def and def.check and def.check(M) then
+				M.evolutions[evo_id] = true
+				table.insert(newly_unlocked, def)
+			end
+		end
+	end
+	return newly_unlocked
+end
 
 function M.apply_hero(hero_id)
 	local h = heroes_data.get(hero_id)
@@ -458,6 +491,7 @@ function M.reset()
 	M.run_damage_dealt = 0
 	M.run_time = 0
 	M.run_finalized = false
+	M.evolutions = {}
 	M.apply_hero(heroes_data.DEFAULT_HERO)
 end
 

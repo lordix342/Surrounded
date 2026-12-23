@@ -1,4 +1,6 @@
 local game_state = require("main.modules.game_state")
+local evolutions_data = require("main.modules.evolutions_data")
+local sound_manager = require("main.modules.sound_manager")
 
 go.property("dir_x", 1.0)
 go.property("dir_y", 0.0)
@@ -7,6 +9,7 @@ go.property("damage", 14)
 go.property("pierce", 1)
 go.property("knockback_bonus", 0.0)
 go.property("lifetime", 1.8)
+go.property("is_storm", false)
 
 function init(self)
 	self.age = 0
@@ -16,6 +19,9 @@ function init(self)
 	local pos = go.get_position()
 	pos.z = 0.22
 	go.set_position(pos)
+	if self.is_storm then
+		go.set("#sprite", "tint", vmath.vector4(1.35, 1.15, 2.25, 1.0))
+	end
 end
 
 function update(self, dt)
@@ -58,12 +64,48 @@ function on_message(self, message_id, message)
 			self.hit_ids[key] = true
 
 			local dmg, is_crit = game_state.roll_crit(self.damage)
+			local hit_pos = go.get_position()
 			msg.post(enemy_id, "weapon_hit", {
 				damage = dmg,
 				is_crit = is_crit,
-				source_pos = go.get_position(),
+				source_pos = hit_pos,
 				knockback_bonus = self.knockback_bonus or 0,
 			})
+
+			-- Tempest Daggers evolution: arc shock lightning to 1 nearby enemy on hit
+			if self.is_storm then
+				local evo = evolutions_data.BY_ID.tempest_daggers
+				local best_id, best_pos, best_d = nil, nil, evo.arc_range
+				game_state.for_each_enemy(function(other_id)
+					if other_id ~= enemy_id then
+						local ok, opos = pcall(go.get_position, other_id)
+						if ok and opos then
+							local d = opos - hit_pos
+							d.z = 0
+							local len = vmath.length(d)
+							if len <= best_d then
+								best_d = len
+								best_id = other_id
+								best_pos = opos
+							end
+						end
+					end
+				end)
+				if best_id and best_pos then
+					local admg, acrit = game_state.roll_crit(evo.arc_damage)
+					msg.post(best_id, "weapon_hit", { damage = admg, is_crit = acrit, source_pos = hit_pos })
+					msg.post("/controller", "spawn_lightning_fx", {
+						kind = "arc",
+						from = hit_pos,
+						to = best_pos,
+						r = 1.25,
+						g = 0.95,
+						b = 2.45,
+						scale_mult = 0.78,
+					})
+					sound_manager.play_lightning()
+				end
+			end
 
 			self.remaining_pierce = self.remaining_pierce - 1
 			if self.remaining_pierce <= 0 then

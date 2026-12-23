@@ -2,6 +2,7 @@ local game_state = require("main.modules.game_state")
 local heroes_data = require("main.modules.heroes_data")
 local skills_data = require("main.modules.skills_data")
 local upgrades_data = require("main.modules.upgrades_data")
+local evolutions_data = require("main.modules.evolutions_data")
 local meta_progression = require("main.modules.meta_progression")
 local sound_manager = require("main.modules.sound_manager")
 
@@ -157,9 +158,8 @@ local function show_death(self, visible)
 			local lines = {
 				string.format("Hero: %s   (Best: %s / %d kills)", hero_name, format_mmss(res.best_time), res.best_kills),
 				string.format("Time Survived: %s%s", format_mmss(self.elapsed_time), time_tag),
-				string.format("Enemies Slain: %d%s", math.floor(self.kills or 0), kill_tag),
-				string.format("Mini-Bosses Slain: %d", math.floor(game_state.run_bosses_killed or 0)),
-				string.format("Damage Dealt: %d", math.floor(game_state.run_damage_dealt or 0)),
+				string.format("Enemies Slain: %d%s   |   Bosses: %d", math.floor(self.kills or 0), kill_tag, math.floor(game_state.run_bosses_killed or 0)),
+				string.format("Damage Dealt: %d   |   Evolutions: %d/%d", math.floor(game_state.run_damage_dealt or 0), game_state.get_evolution_count(), #evolutions_data.ORDER),
 				string.format("Gold Earned: +%d G", math.floor(game_state.run_gold or 0)),
 				string.format("Banked Gold: %d G", math.floor(res.total_gold or 0)),
 			}
@@ -327,8 +327,42 @@ end
 -- SKILL TREE SCREEN CONTROLLER
 -- ====================================================================
 
+local function notify_new_evolutions(self)
+	local unlocked = game_state.check_evolutions()
+	if #unlocked > 0 then
+		sound_manager.play_evolution()
+		local last = unlocked[#unlocked]
+		local c = last.color or { 1.0, 0.88, 0.35 }
+		show_boss_banner(self, "EVOLUTION: " .. last.title .. "!", 3.8, true)
+		gui.set_color(self.boss_warning_label, vmath.vector3(c[1], c[2], c[3]))
+		msg.post("/hero_ob#controller", "evolution_unlocked", {
+			id = last.id,
+			r = c[1] * 1.8,
+			g = c[2] * 1.8,
+			b = c[3] * 1.8,
+		})
+	end
+end
+
+local function refresh_synergy_hints(self)
+	if not self.tree_synergies_label then
+		return
+	end
+	local parts = {}
+	for _, evo_id in ipairs(evolutions_data.ORDER) do
+		local def = evolutions_data.BY_ID[evo_id]
+		if game_state.has_evolution(evo_id) then
+			table.insert(parts, "[" .. def.title .. ": ACTIVE]")
+		else
+			table.insert(parts, def.short_hint)
+		end
+	end
+	gui.set_text(self.tree_synergies_label, "SYNERGIES:  " .. table.concat(parts, "  |  "))
+end
+
 local function update_tree_node_visuals(self)
 	gui.set_text(self.tree_sp_label, string.format("SKILL POINTS: %d", game_state.skill_points))
+	refresh_synergy_hints(self)
 
 	for skill_id, skill in pairs(SKILL_TREE_CATALOG) do
 		local node = self.tree_nodes[skill_id]
@@ -451,6 +485,7 @@ local function learn_selected_skill(self)
 	local ok, next_lvl = game_state.unlock_skill(self.selected_skill_id)
 	if ok then
 		sound_manager.play_slash()
+		notify_new_evolutions(self)
 		select_tree_node(self, self.selected_skill_id)
 		refresh_xp(self)
 		refresh_hp(self)
@@ -531,6 +566,7 @@ local function select_upgrade(self, index)
 	game_state.record_card_upgrade(upgrade_id)
 	sound_manager.play_slash()
 	msg.post("/hero_ob#controller", "apply_upgrade", { upgrade_id = upgrade_id })
+	notify_new_evolutions(self)
 
 	self.upgrade_showing = false
 	gui.set_enabled(self.upgrade_root, false)
@@ -658,6 +694,7 @@ function init(self)
 
 	-- Skill Tree Elements
 	self.tree_sp_label = gui.get_node("tree_sp_label")
+	self.tree_synergies_label = gui.get_node("tree_synergies_label")
 	self.tree_selected_label = gui.get_node("tree_selected_label")
 	self.tree_learn_btn = gui.get_node("tree_learn_btn")
 	self.tree_learn_label = gui.get_node("tree_learn_label")

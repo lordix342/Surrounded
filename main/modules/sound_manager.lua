@@ -106,4 +106,8 @@ function M.play_coin()
 	end
 end
 
+function M.play_evolution()
+	pcall(sound.play, "/sound_manager#sound_evolution", { gain = 0.92 })
+end
+
 return M

@@ -1,6 +1,7 @@
 local game_state = require("main.modules.game_state")
 local skills_data = require("main.modules.skills_data")
 local upgrades_data = require("main.modules.upgrades_data")
+local evolutions_data = require("main.modules.evolutions_data")
 local sound_manager = require("main.modules.sound_manager")
 
 local MOVE_SPEED = 160
@@ -333,6 +334,20 @@ function update(self, dt)
 	local tick_boost = (rad_stats and rad_stats.tick_mult) or 1.0
 	local rad_dmg_bonus = (rad_stats and rad_stats.damage_bonus) or 0
 
+	local has_nova = game_state.has_evolution("inferno_nova")
+	local has_blizz = game_state.has_evolution("absolute_blizzard")
+	if has_nova and fire_stats and not frost_stats then
+		local evo = evolutions_data.BY_ID.inferno_nova
+		rad_bonus = rad_bonus + evo.radius_bonus
+		rad_dmg_bonus = rad_dmg_bonus + evo.damage_bonus
+		tick_boost = tick_boost * evo.cooldown_mult
+	elseif has_blizz and frost_stats and not fire_stats then
+		local evo = evolutions_data.BY_ID.absolute_blizzard
+		rad_bonus = rad_bonus + evo.radius_bonus
+		rad_dmg_bonus = rad_dmg_bonus + evo.damage_bonus
+		tick_boost = tick_boost * evo.cooldown_mult
+	end
+
 	-- 1. Fire Aura: Flames licking and burning inward towards the hero (Only if fire chosen)
 	if fire_stats and not frost_stats then
 		local fire_r = fire_stats.radius + rad_bonus
@@ -428,6 +443,68 @@ function update(self, dt)
 					end
 				end
 			end)
+		end
+	end
+
+	-- Evolution Pulse Effects: Inferno Nova / Absolute Blizzard
+	if has_nova and fire_stats and not frost_stats then
+		local evo = evolutions_data.BY_ID.inferno_nova
+		self.nova_timer = (self.nova_timer or evo.pulse_cooldown) - dt
+		if self.nova_timer <= 0 then
+			self.nova_timer = evo.pulse_cooldown
+			local hpos = go.get_position()
+			msg.post("/controller", "spawn_lightning_fx", {
+				kind = "ring",
+				position = hpos,
+				r = 2.6,
+				g = 0.85,
+				b = 0.18,
+				scale_mult = 2.5,
+			})
+			game_state.for_each_enemy(function(enemy_id)
+				local ok, epos = pcall(go.get_position, enemy_id)
+				if ok and epos then
+					local d = epos - hpos
+					d.z = 0
+					if vmath.length(d) <= evo.pulse_radius then
+						msg.post(enemy_id, "weapon_hit", { damage = evo.pulse_damage, source_pos = hpos, is_crit = true, knockback_bonus = 6 })
+					end
+				end
+			end)
+			sound_manager.play_lightning()
+			self.shake_duration = 0.16
+			self.shake_time = math.max(self.shake_time or 0, 0.14)
+			self.shake_intensity = math.max(self.shake_intensity or 0, 2.8)
+		end
+	elseif has_blizz and frost_stats and not fire_stats then
+		local evo = evolutions_data.BY_ID.absolute_blizzard
+		self.blizz_timer = (self.blizz_timer or evo.pulse_cooldown) - dt
+		if self.blizz_timer <= 0 then
+			self.blizz_timer = evo.pulse_cooldown
+			local hpos = go.get_position()
+			msg.post("/controller", "spawn_lightning_fx", {
+				kind = "ring",
+				position = hpos,
+				r = 0.65,
+				g = 1.65,
+				b = 2.6,
+				scale_mult = 2.6,
+			})
+			game_state.for_each_enemy(function(enemy_id)
+				local ok, epos = pcall(go.get_position, enemy_id)
+				if ok and epos then
+					local d = epos - hpos
+					d.z = 0
+					if vmath.length(d) <= evo.pulse_radius then
+						msg.post(enemy_id, "weapon_hit", { damage = evo.pulse_damage, source_pos = hpos, is_crit = true })
+						msg.post(enemy_id, "apply_slow", { duration = evo.slow_duration, factor = evo.slow_factor })
+					end
+				end
+			end)
+			sound_manager.play_lightning()
+			self.shake_duration = 0.14
+			self.shake_time = math.max(self.shake_time or 0, 0.12)
+			self.shake_intensity = math.max(self.shake_intensity or 0, 2.2)
 		end
 	end
 
@@ -569,7 +646,13 @@ function update(self, dt)
 	-- Auto-Thrown Dagger Volley (Rogue starts Lv 1; all heroes can upgrade Lv 1-5 from chests)
 	local dagger_stats = upgrades_data.get_dagger_stats(game_state.dagger_level or 0)
 	if dagger_stats then
-		local dagger_cd = math.max(0.35, dagger_stats.cooldown * cd_mult)
+		local has_tempest = game_state.has_evolution("tempest_daggers")
+		local tempest_evo = evolutions_data.BY_ID.tempest_daggers
+		local d_cd_mult = has_tempest and tempest_evo.cooldown_mult or 1.0
+		local d_dmg = dagger_stats.damage + (has_tempest and tempest_evo.damage_bonus or 0)
+		local d_pierce = dagger_stats.pierce + (has_tempest and tempest_evo.pierce_bonus or 0)
+
+		local dagger_cd = math.max(0.30, dagger_stats.cooldown * cd_mult * d_cd_mult)
 		self.dagger_timer = (self.dagger_timer or dagger_cd) - dt
 		if self.dagger_timer <= 0 then
 			local hpos = go.get_position()
@@ -600,9 +683,10 @@ function update(self, dt)
 						dir_x = math.cos(ang),
 						dir_y = math.sin(ang),
 						speed = dagger_stats.speed,
-						damage = dagger_stats.damage,
-						pierce = dagger_stats.pierce,
+						damage = d_dmg,
+						pierce = d_pierce,
 						knockback_bonus = kb,
+						is_storm = has_tempest,
 					})
 				end
 				sound_manager.play_dagger()
@@ -755,6 +839,22 @@ function on_message(self, message_id, message)
 		self.pointer_down = false
 		self.has_target = false
 		msg.post("/gui#gui", "show_upgrade_cards")
+		return
+	end
+
+	if message_id == hash("evolution_unlocked") then
+		local hpos = go.get_position()
+		msg.post("/controller", "spawn_lightning_fx", {
+			kind = "ring",
+			position = hpos,
+			r = message.r or 1.6,
+			g = message.g or 1.4,
+			b = message.b or 0.5,
+			scale_mult = 2.6,
+		})
+		self.shake_duration = 0.24
+		self.shake_time = 0.22
+		self.shake_intensity = 3.5
 		return
 	end
 

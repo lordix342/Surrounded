@@ -1779,8 +1779,29 @@ nodes {
 }
 nodes {
   position {
+    x: 0.0
+    y: -202.0
+  }
+  size {
+    x: 880.0
+    y: 24.0
+  }
+  color {
+    x: 0.92
+    y: 0.8
+    z: 1.0
+  }
+  type: TYPE_TEXT
+  text: "EVOLUTIONS: Blade Storm (Blades Lv3 + Haste Lv3)  |  Nova / Blizzard (Aura Lv5 + Rad Lv2)  |  Tempest (Daggers Lv3 + Chain Lv2)"
+  font: "game_font_small"
+  id: "tree_synergies_label"
+  parent: "tree_panel"
+  inherit_alpha: true
+}
+nodes {
+  position {
     x: -160.0
-    y: -235.0
+    y: -245.0
   }
   size {
     x: 440.0
@@ -1801,7 +1822,7 @@ nodes {
 nodes {
   position {
     x: 105.0
-    y: -235.0
+    y: -245.0
   }
   size {
     x: 130.0
@@ -1839,7 +1860,7 @@ nodes {
 nodes {
   position {
     x: 305.0
-    y: -235.0
+    y: -245.0
   }
   size {
     x: 240.0
