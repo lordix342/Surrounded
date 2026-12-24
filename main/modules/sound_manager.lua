@@ -29,6 +29,7 @@ end
 
 function M.play_music()
 	M.apply_mute_state()
+	pcall(sound.stop, "/sound_manager#music")
 	pcall(sound.play, "/sound_manager#music", { gain = 0.55 })
 end
 

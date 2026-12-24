@@ -107,7 +107,6 @@ function init(self)
 
 	apply_biome_arena(self, "crypt")
 	sound_manager.play_music()
-	print("Game controller ready with 3 Biomes, Shrines, Hazards, and 5 spawn factories")
 end
 
 local function pick_enemy_type(self)

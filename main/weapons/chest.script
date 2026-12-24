@@ -31,7 +31,6 @@ local function open_chest(self)
 	go.set("#sprite", "tint.w", 1.0)
 	sprite.play_flipbook("#sprite", hash("chest_open"))
 	msg.post(self.hero_url, "chest_opened")
-	print("Chest opened")
 end
 
 function update(self, dt)

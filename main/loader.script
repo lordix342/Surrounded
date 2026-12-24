@@ -1,0 +1,36 @@
+local game_state = require("main.modules.game_state")
+
+function init(self)
+	msg.post(".", "acquire_input_focus")
+	self.restarting = false
+	self.loaded = false
+	msg.post("#game_proxy", "load")
+end
+
+function on_message(self, message_id, message, sender)
+	if message_id == hash("proxy_loaded") then
+		self.loaded = true
+		self.restarting = false
+		msg.post(sender, "init")
+		msg.post(sender, "enable")
+		return
+	end
+
+	if message_id == hash("restart_game") then
+		if self.restarting or not self.loaded then
+			return
+		end
+		self.restarting = true
+		msg.post("#game_proxy", "disable")
+		msg.post("#game_proxy", "final")
+		msg.post("#game_proxy", "unload")
+		return
+	end
+
+	if message_id == hash("proxy_unloaded") then
+		self.loaded = false
+		game_state.reset()
+		msg.post("#game_proxy", "load")
+		return
+	end
+end

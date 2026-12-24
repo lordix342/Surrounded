@@ -191,9 +191,6 @@ function M.init(tilemap_url, force_rebuild)
 			[1] = WALK_COST
 		}
 		astar.set_costs(costs)
-		print(string.format("Pathfinding A* initialized: %dx%d grid (DIRECTION_EIGHT)", WIDTH, HEIGHT))
-	else
-		print("Pathfinding module ready (direct fallback until defold-astar is fetched)")
 	end
 
 	initialized = true

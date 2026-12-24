@@ -749,7 +749,6 @@ function on_message(self, message_id, message)
 		end
 
 		notify_health()
-		print("HERO SELECTED: " .. tostring(h.name) .. " (" .. tostring(count) .. " blades)")
 		return
 	end
 
@@ -910,31 +909,24 @@ function on_message(self, message_id, message)
 			local speed_add = (card and card.speed_add) or 12
 			local max_base = (game_state.hero_base_speed or MOVE_SPEED) + 36
 			self.move_speed = math.min(max_base, (self.move_speed or game_state.hero_base_speed or MOVE_SPEED) + speed_add)
-			print("UPGRADE: move_speed -> " .. tostring(self.move_speed))
 		elseif up_id == "max_hp" then
 			game_state.set_health(game_state.max_health, game_state.max_health)
 			notify_health()
-			print("UPGRADE: max_hp -> " .. tostring(game_state.max_health))
 		elseif up_id == "spin_speed" then
 			self.weapon_level = math.min(MAX_WEAPON_LEVEL, self.weapon_level + 1)
 			sync_weapons(self, true)
-			print("UPGRADE: spin_speed -> x" .. tostring(game_state.card_weapon_spin_mult))
 		elseif up_id == "heal_potion" then
 			local heal_amount = (card and card.heal_amount) or 40
 			game_state.set_health(game_state.health + heal_amount, game_state.max_health)
 			notify_health()
-			print("UPGRADE: healed to " .. tostring(game_state.health) .. "/" .. tostring(game_state.max_health))
 		elseif up_id == "shield_barrier" then
 			self.weapon_level = math.min(MAX_WEAPON_LEVEL, self.weapon_level + 1)
 			sync_weapons(self, true)
-			print("UPGRADE: shield_barrier -> +dmg " .. tostring(game_state.card_weapon_damage_bonus) .. ", +kb " .. tostring(game_state.card_knockback_bonus))
 		elseif up_id == "xp_surge" then
 			local xp_amount = (card and card.xp_amount) or 50
 			msg.post(".", "add_xp", { amount = xp_amount })
-			print("UPGRADE: xp_surge -> +" .. tostring(xp_amount) .. " XP awarded")
 		elseif up_id == "dagger_volley" then
 			self.dagger_timer = 0.12
-			print("UPGRADE: dagger_volley -> Lv " .. tostring(game_state.dagger_level))
 		elseif up_id == "sunfire_blast" then
 			local blast_dmg = (card and card.damage) or 35
 			local hpos = go.get_position()
@@ -947,7 +939,6 @@ function on_message(self, message_id, message)
 				})
 			end)
 			sound_manager.play_slash()
-			print("UPGRADE: sunfire_blast -> " .. tostring(blast_dmg) .. " damage dealt to all active monsters")
 		end
 		return
 	end

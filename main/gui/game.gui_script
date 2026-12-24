@@ -10,6 +10,15 @@ local UPGRADE_CATALOG = upgrades_data.CATALOG
 local SKILL_TREE_CATALOG = skills_data.CATALOG
 local show_boss_banner
 
+local function restart_run(self)
+	if self.restarting then
+		return
+	end
+	self.restarting = true
+	sound_manager.stop_music()
+	msg.post("bootstrap:/loader#loader", "restart_game")
+end
+
 local function refresh_hp(self)
 	local health = game_state.health
 	local max_health = math.max(1, game_state.max_health)
@@ -415,7 +424,6 @@ local function confirm_hero_selection(self)
 	sound_manager.play_level_up()
 	refresh_hp(self)
 	refresh_xp(self)
-	print("DEBUG: HERO CONFIRMED -> " .. tostring(chosen))
 end
 
 -- ====================================================================
@@ -614,7 +622,6 @@ local function show_skill_tree(self)
 
 	local default_skill = (game_state.get_skill_level("frost_aura") > 0) and "frost_aura" or "fire_aura"
 	select_tree_node(self, self.selected_skill_id or default_skill)
-	print("DEBUG: SKILL TREE OPENED")
 end
 
 local function close_skill_tree(self)
@@ -624,7 +631,6 @@ local function close_skill_tree(self)
 	game_state.set_paused(false)
 	gui.set_enabled(self.pause_btn, true)
 	refresh_xp(self)
-	print("DEBUG: SKILL TREE CLOSED")
 end
 
 local function learn_selected_skill(self)
@@ -639,7 +645,6 @@ local function learn_selected_skill(self)
 		select_tree_node(self, self.selected_skill_id)
 		refresh_xp(self)
 		refresh_hp(self)
-		print("SKILL UPGRADED: " .. tostring(self.selected_skill_id) .. " to Level " .. tostring(next_lvl))
 	end
 end
 
@@ -704,7 +709,6 @@ local function show_upgrades(self)
 
 	gui.set_enabled(self.upgrade_root, true)
 	gui.set_scale(self.upgrade_root, vmath.vector3(1, 1, 1))
-	print("DEBUG: UPGRADE MODAL SHOWN - waiting for player selection")
 end
 
 local function select_upgrade(self, index)
@@ -724,7 +728,6 @@ local function select_upgrade(self, index)
 	gui.set_enabled(self.pause_btn, true)
 	refresh_hp(self)
 	refresh_xp(self)
-	print("UPGRADE SELECTED: " .. tostring(upgrade_id))
 end
 
 -- ====================================================================
@@ -982,7 +985,6 @@ function init(self)
 	refresh_kills(self)
 	refresh_gold_hud(self)
 	resize_overlays(self)
-	print("GUI ready with Meta Shop, Run Stats, Mute, Hero Select, Boss Bars, and Skill Tree")
 end
 
 function update(self, dt)
@@ -1378,8 +1380,7 @@ function on_input(self, action_id, action)
 		end
 		if gui.pick_node(self.victory_newrun_btn, action.x, action.y)
 			or gui.pick_node(self.victory_newrun_label, action.x, action.y) then
-			game_state.reset()
-			sys.reboot()
+			restart_run(self)
 			return true
 		end
 		return true
@@ -1393,8 +1394,7 @@ function on_input(self, action_id, action)
 			return true
 		end
 		if gui.pick_node(self.retry_btn, action.x, action.y) then
-			game_state.reset()
-			sys.reboot()
+			restart_run(self)
 			return true
 		end
 		return true

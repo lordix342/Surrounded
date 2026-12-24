@@ -11,11 +11,14 @@ M.BY_ID = {
 		duration = 180, -- 3:00
 		arena_go = "/arena",
 		tilemap_url = "/arena#game_arena",
-		clear_color = { 0.08, 0.06, 0.11, 1.0 },
+		clear_color = { 0.078, 0.063, 0.11, 1.0 },
 		gold_mult = 1.0,
 		chest_chance_bonus = 0.0,
 		clear_reward = 100,
 		first_clear_bonus = 150,
+		spawn_points = {
+			{ -33, 0 }, { 33, 0 }, { 0, 22 }, { 0, -24 }, { -28, -23 }, { 28, -23 },
+		},
 		mid_bosses = {
 			{ id = "crypt_mb1", offset = 45,  boss = "boss_hound",       hp = 115, spd = 62, dmg = 12 },
 			{ id = "crypt_mb2", offset = 110, boss = "boss_necromancer", hp = 240, spd = 55, dmg = 16 },
