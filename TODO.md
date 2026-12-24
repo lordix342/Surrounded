@@ -277,4 +277,5 @@
     - `happytime()` на `STAGE CLEARED!`, `VICTORY!` і еволюціях; `report_game_completed_percentage()` (`33%` / `66%` / `100%`).
     - `midgame` реклама з cooldown (`180с`) і мін. тривалістю (`60с`) на природних перервах (`NEXT BIOME`, `TRY AGAIN`, `NEW RUN`).
     - Rewarded-кнопка **`REVIVE (WATCH AD)`** на екрані `Game Over` (видима лише в CrazyGames/`local`, 1 раз за забіг: `50% HP`, `2.8с` невразливості, ударна хвиля відкидання; збереження дельти без подвійного підрахунку).
+    - **Cloud Progress Save (CrazyGames Data Module)**: `crazygames.get_item` / `set_item` (ключ `surrounded_save_v1`, JSON) через адаптер у `meta_progression.lua` — ініціалізується ще в `loader.script` до завантаження гри; не змішується з `sys.save` у CrazyGames, із безпечним fallback при `dataModuleDisabled`, GitHub Pages та desktop.
 *Останнє оновлення: 24.12.2026*

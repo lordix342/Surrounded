@@ -49,6 +49,7 @@ M.UPGRADES = {
 }
 
 local loaded = false
+local cloud_adapter = nil
 local data = {
 	gold = 0,
 	best_time = 0,
@@ -67,11 +68,78 @@ local data = {
 	},
 }
 
+local function reset_defaults()
+	data.gold = 0
+	data.best_time = 0
+	data.best_kills = 0
+	data.total_runs = 0
+	data.total_kills = 0
+	data.victories = 0
+	data.muted = false
+	data.cleared_biomes = {}
+	data.upgrades = {
+		hp = 0,
+		damage = 0,
+		speed = 0,
+		magnet = 0,
+		luck = 0,
+	}
+end
+
 local function sanitize_number(val, fallback)
 	if type(val) == "number" and val == val and val >= 0 then
 		return val
 	end
 	return fallback or 0
+end
+
+local function apply_loaded_table(saved)
+	reset_defaults()
+	if type(saved) ~= "table" or next(saved) == nil then
+		return
+	end
+	data.gold = math.floor(sanitize_number(saved.gold, 0))
+	data.best_time = sanitize_number(saved.best_time, 0)
+	data.best_kills = math.floor(sanitize_number(saved.best_kills, 0))
+	data.total_runs = math.floor(sanitize_number(saved.total_runs, 0))
+	data.total_kills = math.floor(sanitize_number(saved.total_kills, 0))
+	data.victories = math.floor(sanitize_number(saved.victories, 0))
+	data.muted = saved.muted == true
+	if type(saved.cleared_biomes) == "table" then
+		data.cleared_biomes = {}
+		for k, v in pairs(saved.cleared_biomes) do
+			if v == true then
+				data.cleared_biomes[k] = true
+			end
+		end
+	end
+
+	if type(saved.upgrades) == "table" then
+		for _, id in ipairs(M.UPGRADE_ORDER) do
+			local def = M.UPGRADES[id]
+			local lvl = math.floor(sanitize_number(saved.upgrades[id], 0))
+			data.upgrades[id] = math.min(def.max_level, lvl)
+		end
+	end
+end
+
+local function load_local()
+	local ok_path, save_path = pcall(sys.get_save_file, SAVE_APP_NAME, SAVE_FILE_NAME)
+	if not ok_path or not save_path then
+		return nil
+	end
+	local ok_load, saved = pcall(sys.load, save_path)
+	if ok_load and type(saved) == "table" then
+		return saved
+	end
+	return nil
+end
+
+local function save_local()
+	local ok_path, save_path = pcall(sys.get_save_file, SAVE_APP_NAME, SAVE_FILE_NAME)
+	if ok_path and save_path then
+		pcall(sys.save, save_path, data)
+	end
 end
 
 local function ensure_loaded()
@@ -80,45 +148,43 @@ local function ensure_loaded()
 	end
 	loaded = true
 
-	local ok_path, save_path = pcall(sys.get_save_file, SAVE_APP_NAME, SAVE_FILE_NAME)
-	if not ok_path or not save_path then
-		return
-	end
-
-	local ok_load, saved = pcall(sys.load, save_path)
-	if ok_load and type(saved) == "table" and next(saved) ~= nil then
-		data.gold = math.floor(sanitize_number(saved.gold, 0))
-		data.best_time = sanitize_number(saved.best_time, 0)
-		data.best_kills = math.floor(sanitize_number(saved.best_kills, 0))
-		data.total_runs = math.floor(sanitize_number(saved.total_runs, 0))
-		data.total_kills = math.floor(sanitize_number(saved.total_kills, 0))
-		data.victories = math.floor(sanitize_number(saved.victories, 0))
-		data.muted = saved.muted == true
-		if type(saved.cleared_biomes) == "table" then
-			data.cleared_biomes = {}
-			for k, v in pairs(saved.cleared_biomes) do
-				if v == true then
-					data.cleared_biomes[k] = true
+	if cloud_adapter and cloud_adapter.load then
+		local ok, raw = cloud_adapter.load()
+		if ok then
+			if type(raw) == "string" and raw ~= "" then
+				local ok_dec, decoded = pcall(json.decode, raw)
+				if ok_dec and type(decoded) == "table" then
+					apply_loaded_table(decoded)
+					return
 				end
 			end
-		end
-
-		if type(saved.upgrades) == "table" then
-			for _, id in ipairs(M.UPGRADE_ORDER) do
-				local def = M.UPGRADES[id]
-				local lvl = math.floor(sanitize_number(saved.upgrades[id], 0))
-				data.upgrades[id] = math.min(def.max_level, lvl)
-			end
+			-- Empty or invalid cloud slot means fresh save (do not mix with local sys.save on CrazyGames)
+			reset_defaults()
+			return
 		end
 	end
+
+	apply_loaded_table(load_local())
+end
+
+function M.set_cloud_adapter(adapter)
+	cloud_adapter = adapter
+	loaded = false
+	ensure_loaded()
 end
 
 function M.save()
 	ensure_loaded()
-	local ok_path, save_path = pcall(sys.get_save_file, SAVE_APP_NAME, SAVE_FILE_NAME)
-	if ok_path and save_path then
-		pcall(sys.save, save_path, data)
+	if cloud_adapter and cloud_adapter.save then
+		local ok_enc, encoded = pcall(json.encode, data)
+		if ok_enc and type(encoded) == "string" then
+			local ok_save = cloud_adapter.save(encoded)
+			if ok_save then
+				return
+			end
+		end
 	end
+	save_local()
 end
 
 function M.get_data()

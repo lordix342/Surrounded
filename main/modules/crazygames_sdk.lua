@@ -1,13 +1,16 @@
+local meta_progression = require("main.modules.meta_progression")
 local sound_manager = require("main.modules.sound_manager")
 
 local M = {}
 
 local MIDGAME_COOLDOWN = 180.0
 local MIN_RUN_TIME_FOR_MIDGAME = 60.0
+local CLOUD_SAVE_KEY = "surrounded_save_v1"
 
 local initialized = false
 local is_gameplay_active = false
 local ad_in_progress = false
+local data_module_failed = false
 local last_midgame_time = -999.0
 local mute_change_callback = nil
 
@@ -42,8 +45,38 @@ end
 function M.init(on_mute_change)
 	mute_change_callback = on_mute_change
 	if not M.is_available() then
+		meta_progression.set_cloud_adapter(nil)
 		sound_manager.set_platform_mute(false)
 		return false
+	end
+
+	-- Enable CrazyGames Data Module cloud save before reading mute/meta state.
+	-- Falls back to local sys.save only if the data module errors (e.g. dataModuleDisabled).
+	if not initialized and not data_module_failed and crazygames.get_item and crazygames.set_item then
+		meta_progression.set_cloud_adapter({
+			load = function()
+				if data_module_failed or not M.is_available() then
+					return false, nil
+				end
+				local ok, val = pcall(crazygames.get_item, CLOUD_SAVE_KEY)
+				if not ok then
+					data_module_failed = true
+					return false, nil
+				end
+				return true, val
+			end,
+			save = function(encoded)
+				if data_module_failed or not M.is_available() then
+					return false
+				end
+				local ok = pcall(crazygames.set_item, CLOUD_SAVE_KEY, encoded)
+				if not ok then
+					data_module_failed = true
+					return false
+				end
+				return true
+			end,
+		})
 	end
 
 	-- Always apply current platform settings (muteAudio takes priority over internal mute toggle)
