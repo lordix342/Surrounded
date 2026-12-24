@@ -58,6 +58,7 @@
 - **Мова**: Lua
 - **Архітектура даних**: спільні модулі `main/modules/skills_data.lua` та `main/modules/upgrades_data.lua` — єдине джерело правди для формул бою та описів у GUI.
 - **CI/CD**: GitHub Actions автоматично збирає HTML5 WebAssembly бандл (`--platform wasm-web`) за допомогою `bob.jar` (Java 25) та деплоїть його у GitHub Pages на кожен push у `main`.
+- **CrazyGames SDK (v3)**: інтегровано офіційне розширення `defold/extension-crazygames` v1.3.0 через обгортку `main/modules/crazygames_sdk.lua` (автоматично активується лише в середовищах `local` та `crazygames`, безпечно вимкнено на GitHub Pages / desktop): `gameplayStart`/`gameplayStop` без дублювань, пріоритет платформного `muteAudio`, `happytime()`, `report_game_completed_percentage()`, midgame-реклама з cooldown на природних паузах і rewarded-реклама **Revive** (1 раз за забіг).
 
 ---
 

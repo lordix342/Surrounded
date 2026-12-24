@@ -460,7 +460,7 @@ nodes {
 nodes {
   size {
     x: 470.0
-    y: 390.0
+    y: 448.0
   }
   color {
     x: 1.0
@@ -482,7 +482,7 @@ nodes {
 }
 nodes {
   position {
-    y: 148.0
+    y: 174.0
   }
   size {
     x: 360.0
@@ -502,7 +502,7 @@ nodes {
 }
 nodes {
   position {
-    y: 16.0
+    y: 44.0
   }
   size {
     x: 416.0
@@ -523,8 +523,45 @@ nodes {
 }
 nodes {
   position {
+    y: -86.0
+  }
+  size {
+    x: 310.0
+    y: 46.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_green"
+  id: "death_revive_btn"
+  parent: "death_panel"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 294.0
+    y: 40.0
+  }
+  type: TYPE_TEXT
+  text: "REVIVE (WATCH AD)"
+  font: "game_font"
+  id: "death_revive_label"
+  parent: "death_revive_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
     x: -112.0
-    y: -136.0
+    y: -156.0
   }
   size {
     x: 196.0
@@ -567,7 +604,7 @@ nodes {
 nodes {
   position {
     x: 112.0
-    y: -136.0
+    y: -156.0
   }
   size {
     x: 196.0

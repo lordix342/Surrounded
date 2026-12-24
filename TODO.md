@@ -270,4 +270,11 @@
     - Прибрано всі дебаг `print(...)` логи з `main/`.
     - Додано чистий HTML5-шаблон `web/engine_template.html` (темний фон `#0e0b14`, без футера `"Made with Defold"`).
     - Додано очищення кристалів XP, монет і скринь на переході між біомами + час життя з миганням перед зникненням.
+  - [x] **Інтеграція CrazyGames SDK v3 (`defold/extension-crazygames` 1.3.0)**:
+    - Додано залежність у `game.project` та обгортку `main/modules/crazygames_sdk.lua` (працює лише в `"local"` і `"crazygames"`, на GitHub Pages / desktop — безпечно `"disabled"`).
+    - Суворе дедуплікування `gameplayStart()` / `gameplayStop()` (лише після натискання `PLAY`, зупинка на паузі, скілах, картках, `STAGE CLEARED!`, `VICTORY!`, `Game Over` і перед рестартом).
+    - Повний пріоритет платформного `muteAudio` і mute під час реклами в `sound_manager.lua` (кнопка Mute не може перебити `muteAudio = true`, слухач `add_settings_change_listener` оновлює HUD наживо).
+    - `happytime()` на `STAGE CLEARED!`, `VICTORY!` і еволюціях; `report_game_completed_percentage()` (`33%` / `66%` / `100%`).
+    - `midgame` реклама з cooldown (`180с`) і мін. тривалістю (`60с`) на природних перервах (`NEXT BIOME`, `TRY AGAIN`, `NEW RUN`).
+    - Rewarded-кнопка **`REVIVE (WATCH AD)`** на екрані `Game Over` (видима лише в CrazyGames/`local`, 1 раз за забіг: `50% HP`, `2.8с` невразливості, ударна хвиля відкидання; збереження дельти без подвійного підрахунку).
 *Останнє оновлення: 24.12.2026*

@@ -834,6 +834,41 @@ function on_message(self, message_id, message)
 		return
 	end
 
+	if message_id == hash("revive") then
+		self.has_target = false
+		self.pointer_down = false
+		local hpos = go.get_position()
+		local heal = math.max(1, math.floor(game_state.max_health * 0.5))
+		game_state.set_health(heal, game_state.max_health)
+		game_state.hero_invuln_timer = 2.8
+		game_state.hero_slow_timer = 0
+		game_state.hero_slow_factor = 1.0
+		notify_health()
+		msg.post("/controller", "spawn_lightning_fx", {
+			kind = "ring",
+			position = vmath.vector3(hpos.x, hpos.y, 0.1),
+			r = 0.6, g = 2.0, b = 1.1,
+			scale_mult = 3.0,
+		})
+		-- Gently push back nearby enemies so revive always feels fair
+		game_state.for_each_enemy(function(enemy_id)
+			local ok_e, epos = pcall(go.get_position, enemy_id)
+			if ok_e and epos then
+				local d = epos - hpos
+				d.z = 0
+				if vmath.length(d) < 95 then
+					msg.post(enemy_id, "weapon_hit", {
+						damage = 25,
+						source_pos = hpos,
+						is_crit = true,
+						knockback_bonus = 24,
+					})
+				end
+			end
+		end)
+		return
+	end
+
 	if message_id == hash("add_gold") then
 		game_state.add_run_gold(message.amount or 1)
 		return

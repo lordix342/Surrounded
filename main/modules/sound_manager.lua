@@ -3,6 +3,8 @@ local meta_progression = require("main.modules.meta_progression")
 local M = {}
 
 local cooldowns = {}
+local platform_muted = false
+local ad_muted = false
 local MIN_SLASH_INTERVAL = 0.05
 local MIN_DEATH_INTERVAL = 0.05
 local MIN_HURT_INTERVAL = 0.15
@@ -12,15 +14,36 @@ local MIN_DAGGER_INTERVAL = 0.08
 local MIN_COIN_INTERVAL = 0.06
 
 function M.apply_mute_state()
-	local gain = meta_progression.is_muted() and 0.0 or 1.0
+	-- CrazyGames muteAudio and active ads ALWAYS override the player's internal mute setting
+	local effective_muted = platform_muted or ad_muted or meta_progression.is_muted()
+	local gain = effective_muted and 0.0 or 1.0
 	pcall(sound.set_group_gain, hash("master"), gain)
 end
 
+function M.is_platform_muted()
+	return platform_muted
+end
+
+function M.set_platform_mute(muted)
+	platform_muted = not not muted
+	M.apply_mute_state()
+end
+
+function M.set_ad_mute(muted)
+	ad_muted = not not muted
+	M.apply_mute_state()
+end
+
 function M.is_muted()
-	return meta_progression.is_muted()
+	return platform_muted or ad_muted or meta_progression.is_muted()
 end
 
 function M.toggle_mute()
+	if platform_muted then
+		-- Respect CrazyGames muteAudio priority; keep audio muted
+		M.apply_mute_state()
+		return true
+	end
 	local next_muted = not meta_progression.is_muted()
 	meta_progression.set_muted(next_muted)
 	M.apply_mute_state()

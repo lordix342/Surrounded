@@ -5,18 +5,22 @@ local upgrades_data = require("main.modules.upgrades_data")
 local evolutions_data = require("main.modules.evolutions_data")
 local meta_progression = require("main.modules.meta_progression")
 local sound_manager = require("main.modules.sound_manager")
+local crazygames_sdk = require("main.modules.crazygames_sdk")
 
 local UPGRADE_CATALOG = upgrades_data.CATALOG
 local SKILL_TREE_CATALOG = skills_data.CATALOG
 local show_boss_banner
 
 local function restart_run(self)
-	if self.restarting then
+	if self.restarting or crazygames_sdk.is_ad_in_progress() then
 		return
 	end
 	self.restarting = true
+	crazygames_sdk.gameplay_stop()
 	sound_manager.stop_music()
-	msg.post("bootstrap:/loader#loader", "restart_game")
+	crazygames_sdk.show_midgame_ad(self.elapsed_time, function()
+		msg.post("bootstrap:/loader#loader", "restart_game")
+	end)
 end
 
 local function refresh_hp(self)
@@ -146,6 +150,10 @@ local function show_stage_clear(self, message)
 	self.biome_clear_showing = true
 	game_state.stage_clear_showing = true
 	game_state.set_paused(true)
+	crazygames_sdk.gameplay_stop()
+	crazygames_sdk.happytime()
+	local cleared_idx = game_state.current_biome_index or 1
+	crazygames_sdk.report_progress(math.min(90, cleared_idx * 33))
 	sound_manager.play_evolution()
 
 	gui.set_enabled(self.pause_btn, false)
@@ -182,15 +190,18 @@ local function show_stage_clear(self, message)
 end
 
 local function advance_to_next_biome(self)
-	if not self.biome_clear_showing then
+	if not self.biome_clear_showing or crazygames_sdk.is_ad_in_progress() then
 		return
 	end
-	self.biome_clear_showing = false
-	game_state.stage_clear_showing = false
-	gui.set_enabled(self.biome_clear_root, false)
-	game_state.set_paused(false)
-	gui.set_enabled(self.pause_btn, true)
-	msg.post("/controller", "advance_biome")
+	crazygames_sdk.show_midgame_ad(self.elapsed_time, function()
+		self.biome_clear_showing = false
+		game_state.stage_clear_showing = false
+		gui.set_enabled(self.biome_clear_root, false)
+		game_state.set_paused(false)
+		gui.set_enabled(self.pause_btn, true)
+		msg.post("/controller", "advance_biome")
+		crazygames_sdk.gameplay_start()
+	end)
 end
 
 local function show_victory(self, bonus_gold, is_first_clear)
@@ -199,6 +210,9 @@ local function show_victory(self, bonus_gold, is_first_clear)
 	game_state.stage_clear_showing = false
 	game_state.victory = true
 	game_state.set_paused(true)
+	crazygames_sdk.gameplay_stop()
+	crazygames_sdk.happytime()
+	crazygames_sdk.report_progress(100)
 	sound_manager.play_evolution()
 
 	gui.set_enabled(self.pause_btn, false)
@@ -257,13 +271,27 @@ local function enter_endless_mode(self)
 	gui.set_enabled(self.victory_root, false)
 	game_state.set_paused(false)
 	gui.set_enabled(self.pause_btn, true)
+	crazygames_sdk.gameplay_start()
 	show_boss_banner(self, "ENDLESS MODE BEGINS!", 2.8, true)
+end
+
+local function revive_player(self)
+	self.revived_this_run = true
+	game_state.set_dead(false)
+	game_state.set_paused(false)
+	gui.set_enabled(self.death_root, false)
+	gui.set_enabled(self.death_revive_btn, false)
+	gui.set_enabled(self.pause_btn, true)
+	msg.post("/hero_ob#controller", "revive")
+	sound_manager.play_evolution()
+	crazygames_sdk.gameplay_start()
 end
 
 local function show_death(self, visible)
 	gui.set_enabled(self.death_root, visible)
 	gui.set_enabled(self.pause_btn, not visible and not game_state.selecting_hero)
 	if visible then
+		crazygames_sdk.gameplay_stop()
 		gui.set_enabled(self.pause_root, false)
 		gui.set_enabled(self.upgrade_root, false)
 		gui.set_enabled(self.skill_tree_root, false)
@@ -319,6 +347,9 @@ local function show_death(self, visible)
 			string.format("Banked Gold: %d G", math.floor(res.total_gold or 0)),
 		}
 		gui.set_text(self.death_stats, table.concat(lines, "\n"))
+		local can_revive = crazygames_sdk.is_available() and not self.revived_this_run
+		gui.set_enabled(self.death_revive_btn, can_revive)
+		gui.set_position(self.death_stats, vmath.vector3(0, can_revive and 44 or 16, 0))
 		refresh_shop_visuals(self)
 	end
 end
@@ -329,6 +360,11 @@ local function set_paused(self, paused)
 	end
 	game_state.set_paused(paused)
 	show_pause(self, paused)
+	if paused then
+		crazygames_sdk.gameplay_stop()
+	else
+		crazygames_sdk.gameplay_start()
+	end
 end
 
 -- ====================================================================
@@ -424,6 +460,7 @@ local function confirm_hero_selection(self)
 	sound_manager.play_level_up()
 	refresh_hp(self)
 	refresh_xp(self)
+	crazygames_sdk.gameplay_start()
 end
 
 -- ====================================================================
@@ -488,6 +525,7 @@ end
 local function notify_new_evolutions(self)
 	local unlocked = game_state.check_evolutions()
 	if #unlocked > 0 then
+		crazygames_sdk.happytime()
 		sound_manager.play_evolution()
 		local last = unlocked[#unlocked]
 		local c = last.color or { 1.0, 0.88, 0.35 }
@@ -609,6 +647,7 @@ local function show_skill_tree(self)
 	self.skill_tree_showing = true
 	self.input_cooldown = 0.3
 	game_state.set_paused(true)
+	crazygames_sdk.gameplay_stop()
 	sound_manager.play_chest_open()
 
 	gui.set_enabled(self.pause_btn, false)
@@ -631,6 +670,7 @@ local function close_skill_tree(self)
 	game_state.set_paused(false)
 	gui.set_enabled(self.pause_btn, true)
 	refresh_xp(self)
+	crazygames_sdk.gameplay_start()
 end
 
 local function learn_selected_skill(self)
@@ -688,6 +728,7 @@ local function show_upgrades(self)
 	self.upgrade_showing = true
 	self.input_cooldown = 0.45
 	game_state.set_paused(true)
+	crazygames_sdk.gameplay_stop()
 	sound_manager.play_chest_open()
 
 	gui.set_enabled(self.pause_btn, false)
@@ -728,6 +769,7 @@ local function select_upgrade(self, index)
 	gui.set_enabled(self.pause_btn, true)
 	refresh_hp(self)
 	refresh_xp(self)
+	crazygames_sdk.gameplay_start()
 end
 
 -- ====================================================================
@@ -783,9 +825,13 @@ function init(self)
 	self.resume_btn = gui.get_node("resume_btn")
 	self.death_root = gui.get_node("death_root")
 	self.death_stats = gui.get_node("death_stats")
+	self.death_revive_btn = gui.get_node("death_revive_btn")
+	self.death_revive_label = gui.get_node("death_revive_label")
 	self.death_shop_btn = gui.get_node("death_shop_btn")
 	self.death_shop_label = gui.get_node("death_shop_label")
 	self.retry_btn = gui.get_node("retry_btn")
+	self.revived_this_run = false
+	self.restarting = false
 	self.upgrade_root = gui.get_node("upgrade_root")
 	self.skill_tree_root = gui.get_node("skill_tree_root")
 	self.hero_select_root = gui.get_node("hero_select_root")
@@ -975,6 +1021,9 @@ function init(self)
 	show_pause(self, false)
 	show_death(self, false)
 
+	crazygames_sdk.init(function()
+		refresh_mute_btn(self)
+	end)
 	sound_manager.apply_mute_state()
 	refresh_mute_btn(self)
 	refresh_shop_visuals(self)
@@ -985,6 +1034,10 @@ function init(self)
 	refresh_kills(self)
 	refresh_gold_hud(self)
 	resize_overlays(self)
+end
+
+function final(self)
+	crazygames_sdk.set_mute_change_callback(nil)
 end
 
 function update(self, dt)
@@ -1386,8 +1439,24 @@ function on_input(self, action_id, action)
 		return true
 	end
 
-	-- 4. Game over / retry / shop interaction
+	-- 4. Game over / revive / retry / shop interaction
 	if game_state.dead then
+		if crazygames_sdk.is_ad_in_progress() then
+			return true
+		end
+		if crazygames_sdk.is_available() and not self.revived_this_run then
+			if gui.pick_node(self.death_revive_btn, action.x, action.y)
+				or gui.pick_node(self.death_revive_label, action.x, action.y) then
+				crazygames_sdk.show_rewarded_ad(function()
+					revive_player(self)
+				end, function()
+					-- Keep death screen active if ad skipped/failed/blocked
+					gui.set_enabled(self.death_revive_btn, false)
+					gui.set_position(self.death_stats, vmath.vector3(0, 16, 0))
+				end)
+				return true
+			end
+		end
 		if gui.pick_node(self.death_shop_btn, action.x, action.y)
 			or gui.pick_node(self.death_shop_label, action.x, action.y) then
 			open_shop(self)

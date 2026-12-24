@@ -25,6 +25,7 @@ show_fullscreen_button = 0
 [project]
 title = Surrounded
 dependencies#0 = https://github.com/selimanac/defold-astar/archive/master.zip
+dependencies#1 = https://github.com/defold/extension-crazygames/archive/refs/tags/1.3.0.zip
 
 [tilemap]
 max_tile_count = 120000
