@@ -2,6 +2,7 @@
 /.internal
 /build
 /bundle
+/universal-web
 /tools
 .externalToolBuilders
 .DS_Store
