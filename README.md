@@ -57,8 +57,10 @@
 - **Рушій**: [Defold Engine](https://defold.com/) (1.14+)
 - **Мова**: Lua
 - **Архітектура даних**: спільні модулі `main/modules/skills_data.lua` та `main/modules/upgrades_data.lua` — єдине джерело правди для формул бою та описів у GUI.
-- **CI/CD**: GitHub Actions автоматично збирає HTML5 WebAssembly бандл (`--platform wasm-web`) за допомогою `bob.jar` (Java 25) та деплоїть його у GitHub Pages на кожен push у `main`.
-- **CrazyGames SDK (v3)**: інтегровано офіційне розширення `defold/extension-crazygames` v1.3.0 через обгортку `main/modules/crazygames_sdk.lua` (автоматично активується лише в середовищах `local` та `crazygames`, безпечно вимкнено на GitHub Pages / desktop): `gameplayStart`/`gameplayStop` без дублювань, пріоритет платформного `muteAudio`, **хмарний Progress Save (`get_item`/`set_item`)**, `happytime()`, `report_game_completed_percentage()`, midgame-реклама з cooldown на природних паузах і rewarded-реклама **Revive** (1 раз за забіг).
+- **CI/CD**: GitHub Actions матриця збирає **2 ізольовані HTML5 WebAssembly бандли** з одного репозиторію:
+  - `Surrounded-web` (профіль `build_profiles/itch.ini`) — **чистий веб-білд без сторонніх SDK** для GitHub Pages / itch.io / Newgrounds.
+  - `Surrounded-crazygames` (профіль `build_profiles/crazygames.ini`) — білд із `defold/extension-crazygames` v1.3.0 (окремий артефакт у GitHub Actions).
+- **Мульти-платформна архітектура SDK**: уся гра працює через єдиний фасад `main/modules/platform_sdk.lua` із драйверами `platforms/none.lua` та `platforms/crazygames.lua` (`gameplayStart`/`gameplayStop` без дублювань, пріоритет `muteAudio`, хмарний **Progress Save**, `happytime()`, `report_progress()`, midgame-реклама з cooldown, rewarded **Revive**). Локальна збірка будь-якого профілю: `.\scripts\build_platform.ps1 -Platform web|crazygames`.
 
 ---
 

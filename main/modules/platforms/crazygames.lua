@@ -79,7 +79,6 @@ function M.init(on_mute_change)
 		})
 	end
 
-	-- Always apply current platform settings (muteAudio takes priority over internal mute toggle)
 	if crazygames.get_game_settings then
 		local ok, settings = pcall(crazygames.get_game_settings)
 		if ok and settings then
@@ -123,7 +122,6 @@ function M.gameplay_stop()
 end
 
 function M.force_reset_state()
-	-- Called only on clean collectionproxy reload to keep internal deduplication accurate
 	if is_gameplay_active then
 		M.gameplay_stop()
 	end

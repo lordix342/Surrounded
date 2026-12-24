@@ -5,7 +5,6 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
-# Permissions for deploying to GitHub Pages
 permissions:
   contents: read
   pages: write
@@ -17,8 +16,20 @@ concurrency:
 
 jobs:
   build:
-    name: Build Defold HTML5
+    name: Build HTML5 (${{ matrix.target }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: web
+            settings: build_profiles/itch.ini
+            artifact: Surrounded-web
+            deploy_pages: true
+          - target: crazygames
+            settings: build_profiles/crazygames.ini
+            artifact: Surrounded-crazygames
+            deploy_pages: false
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -34,7 +45,7 @@ jobs:
         run: |
           SHA1=$(curl -s https://d.defold.com/stable/info.json | jq -r .sha1)
           if [ -z "$SHA1" ] || [ "$SHA1" = "null" ]; then
-            SHA1="ee283d4dad9fa451dd6399d83602e1dc25133681"
+            SHA1="6e41e89fcfe6b560631b4387edbe3740c398f73c"
           fi
           echo "sha1=$SHA1" >> $GITHUB_OUTPUT
           echo "Defold Engine SHA1: $SHA1"
@@ -44,15 +55,15 @@ jobs:
           mkdir -p tools
           curl -L -o tools/bob.jar "https://d.defold.com/archive/${{ steps.defold-version.outputs.sha1 }}/bob/bob.jar"
 
-      - name: Resolve Project Dependencies
+      - name: Resolve Project Dependencies (${{ matrix.target }})
         run: |
-          java -jar tools/bob.jar --email dummy@example.com --auth dummy_token resolve
+          java -jar tools/bob.jar --settings ${{ matrix.settings }} --email dummy@example.com --auth dummy_token resolve
 
-      - name: Build and Bundle HTML5 (WASM)
+      - name: Build and Bundle HTML5 (${{ matrix.target }})
         run: |
           java -jar tools/bob.jar \
+            --settings ${{ matrix.settings }} \
             --platform wasm-web \
-            --archive \
             --bundle-output bundle \
             build bundle
 
@@ -68,7 +79,14 @@ jobs:
           echo "Found bundle at: $BUNDLE_DIR"
           echo "bundle_dir=$BUNDLE_DIR" >> $GITHUB_OUTPUT
 
+      - name: Upload ${{ matrix.artifact }} Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ steps.find-bundle.outputs.bundle_dir }}
+
       - name: Upload GitHub Pages Artifact
+        if: matrix.deploy_pages
         uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ steps.find-bundle.outputs.bundle_dir }}

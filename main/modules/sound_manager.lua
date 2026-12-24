@@ -14,7 +14,7 @@ local MIN_DAGGER_INTERVAL = 0.08
 local MIN_COIN_INTERVAL = 0.06
 
 function M.apply_mute_state()
-	-- CrazyGames muteAudio and active ads ALWAYS override the player's internal mute setting
+	-- Platform muteAudio and active ads ALWAYS override the player's internal mute setting
 	local effective_muted = platform_muted or ad_muted or meta_progression.is_muted()
 	local gain = effective_muted and 0.0 or 1.0
 	pcall(sound.set_group_gain, hash("master"), gain)

@@ -278,4 +278,8 @@
     - `midgame` реклама з cooldown (`180с`) і мін. тривалістю (`60с`) на природних перервах (`NEXT BIOME`, `TRY AGAIN`, `NEW RUN`).
     - Rewarded-кнопка **`REVIVE (WATCH AD)`** на екрані `Game Over` (видима лише в CrazyGames/`local`, 1 раз за забіг: `50% HP`, `2.8с` невразливості, ударна хвиля відкидання; збереження дельти без подвійного підрахунку).
     - **Cloud Progress Save (CrazyGames Data Module)**: `crazygames.get_item` / `set_item` (ключ `surrounded_save_v1`, JSON) через адаптер у `meta_progression.lua` — ініціалізується ще в `loader.script` до завантаження гри; не змішується з `sys.save` у CrazyGames, із безпечним fallback при `dataModuleDisabled`, GitHub Pages та desktop.
+  - [x] **Мульти-платформна ізоляція SDK (1 репозиторій → окремі білди)**:
+    - Винесено логіку в єдиний фасад `main/modules/platform_sdk.lua` + драйвери `platforms/none.lua` і `platforms/crazygames.lua` (вибір через `surrounded.platform` у `game.project`).
+    - Прибрано залежність CrazyGames з базового `game.project` у `build_profiles/crazygames.ini` (+ `build_profiles/itch.ini`).
+    - Додано скрипт локальної збірки `scripts/build_platform.ps1` та матрицю в `.github/workflows/deploy-pages.yml` (`Surrounded-web` без SDK на Pages + артефакт `Surrounded-crazygames`).
 *Останнє оновлення: 24.12.2026*

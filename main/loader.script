@@ -1,11 +1,11 @@
 local game_state = require("main.modules.game_state")
-local crazygames_sdk = require("main.modules.crazygames_sdk")
+local platform_sdk = require("main.modules.platform_sdk")
 
 function init(self)
 	msg.post(".", "acquire_input_focus")
 	self.restarting = false
 	self.loaded = false
-	crazygames_sdk.init(nil)
+	platform_sdk.init(nil)
 	msg.post("#game_proxy", "load")
 end
 
@@ -31,7 +31,7 @@ function on_message(self, message_id, message, sender)
 
 	if message_id == hash("proxy_unloaded") then
 		self.loaded = false
-		crazygames_sdk.force_reset_state()
+		platform_sdk.force_reset_state()
 		game_state.reset()
 		msg.post("#game_proxy", "load")
 		return
