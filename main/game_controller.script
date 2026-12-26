@@ -10,7 +10,7 @@ local ENEMY_SPEED_BY_LEVEL = { 52, 57, 63, 69, 76, 83, 90, 98, 106 }
 local ENEMY_DAMAGE_BY_LEVEL = { 5, 7, 9, 11, 14, 17, 21, 25, 30 }
 
 local BASE_SPAWN_INTERVAL = 1.8
-local CHEST_DROP_CHANCE = 0.10
+local CHEST_DROP_CHANCE = 0.085
 local BOSS_WARN_LEAD_TIME = 3.5
 local BIOME_BOSS_WARN_LEAD = 5.0
 local SHRINE_INTERVAL = 42.0
@@ -139,7 +139,7 @@ local function pick_enemy_type(self)
 end
 
 local function get_max_enemies(elapsed_time)
-	return math.min(34, 16 + math.floor(elapsed_time / 15))
+	return math.min(40, 16 + math.floor(elapsed_time / 14))
 end
 
 local function find_safe_spawn_near(center, min_r, max_r)
@@ -216,24 +216,24 @@ local function spawn_enemy(self)
 	local speed = ENEMY_SPEED_BY_LEVEL[level]
 	local damage = ENEMY_DAMAGE_BY_LEVEL[level]
 
-	-- Biome scaling boost + gentle overtime scaling (5 biomes)
+	-- Steeper biome difficulty ramp so each stage feels like a real challenge
 	local biome_idx = (self.current_biome and self.current_biome.index) or 1
 	if biome_idx == 2 then
-		hp = math.floor(hp * 1.22)
-		damage = math.floor(damage * 1.14)
-		speed = math.floor(speed * 1.05)
-	elseif biome_idx == 3 then
-		hp = math.floor(hp * 1.42)
-		damage = math.floor(damage * 1.24)
+		hp = math.floor(hp * 1.45)
+		damage = math.floor(damage * 1.28)
 		speed = math.floor(speed * 1.08)
+	elseif biome_idx == 3 then
+		hp = math.floor(hp * 1.95)
+		damage = math.floor(damage * 1.52)
+		speed = math.floor(speed * 1.14)
 	elseif biome_idx == 4 then
-		hp = math.floor(hp * 1.65)
-		damage = math.floor(damage * 1.35)
-		speed = math.floor(speed * 1.12)
+		hp = math.floor(hp * 2.60)
+		damage = math.floor(damage * 1.80)
+		speed = math.floor(speed * 1.20)
 	elseif biome_idx >= 5 then
-		hp = math.floor(hp * 1.92)
-		damage = math.floor(damage * 1.48)
-		speed = math.floor(speed * 1.16)
+		hp = math.floor(hp * 3.40)
+		damage = math.floor(damage * 2.15)
+		speed = math.floor(speed * 1.26)
 	end
 
 	if self.elapsed_time > 100 then
@@ -704,7 +704,7 @@ function on_message(self, message_id, message)
 			end
 		end
 
-		local effective_chest_chance = CHEST_DROP_CHANCE + (game_state.meta_chest_chance_bonus or 0) + (game_state.biome_chest_chance_bonus or 0)
+		local effective_chest_chance = math.max(0.015, CHEST_DROP_CHANCE + (game_state.meta_chest_chance_bonus or 0) + (game_state.biome_chest_chance_bonus or 0))
 		local should_drop = message.is_boss or (math.random() <= effective_chest_chance)
 		if should_drop and safe_pos then
 			local chest_pos = vmath.vector3(safe_pos.x, safe_pos.y, 0.08)

@@ -166,7 +166,7 @@ nodes {
 }
 nodes {
   position {
-    x: 432.0
+    x: 344.0
     y: 600.0
   }
   size {
@@ -208,11 +208,11 @@ nodes {
 }
 nodes {
   position {
-    x: 542.0
+    x: 472.0
     y: 600.0
   }
   size {
-    x: 96.0
+    x: 104.0
     y: 34.0
   }
   color {
@@ -251,11 +251,11 @@ nodes {
 nodes {
   position {
     x: 480.0
-    y: 574.0
+    y: 562.0
   }
   size {
-    x: 324.0
-    y: 20.0
+    x: 340.0
+    y: 22.0
   }
   color {
     x: 0.08
@@ -268,11 +268,11 @@ nodes {
 }
 nodes {
   position {
-    x: -160.0
+    x: -168.0
   }
   size {
     x: 0.0
-    y: 16.0
+    y: 18.0
   }
   color {
     x: 0.68
@@ -288,8 +288,8 @@ nodes {
 }
 nodes {
   size {
-    x: 316.0
-    y: 18.0
+    x: 332.0
+    y: 20.0
   }
   color {
     x: 0.98
@@ -306,7 +306,7 @@ nodes {
 nodes {
   position {
     x: -28.0
-    y: -16.0
+    y: -17.0
   }
   size {
     x: 8.0
@@ -325,7 +325,7 @@ nodes {
 nodes {
   position {
     x: -14.0
-    y: -16.0
+    y: -17.0
   }
   size {
     x: 8.0
@@ -344,7 +344,7 @@ nodes {
 nodes {
   position {
     x: 0.0
-    y: -16.0
+    y: -17.0
   }
   size {
     x: 8.0
@@ -363,7 +363,7 @@ nodes {
 nodes {
   position {
     x: 14.0
-    y: -16.0
+    y: -17.0
   }
   size {
     x: 8.0
@@ -382,7 +382,7 @@ nodes {
 nodes {
   position {
     x: 28.0
-    y: -16.0
+    y: -17.0
   }
   size {
     x: 8.0
@@ -442,11 +442,11 @@ nodes {
 }
 nodes {
   position {
-    x: 664.0
+    x: 612.0
     y: 600.0
   }
   size {
-    x: 128.0
+    x: 134.0
     y: 34.0
   }
   color {
@@ -484,11 +484,11 @@ nodes {
 }
 nodes {
   position {
-    x: 788.0
+    x: 758.0
     y: 600.0
   }
   size {
-    x: 100.0
+    x: 104.0
     y: 34.0
   }
   color {
@@ -2251,11 +2251,11 @@ nodes {
 nodes {
   position {
     x: 480.0
-    y: 528.0
+    y: 510.0
   }
   size {
     x: 480.0
-    y: 48.0
+    y: 44.0
   }
   color {
     x: 1.0
@@ -4420,11 +4420,11 @@ nodes {
 }
 nodes {
   position {
-    x: 894.0
+    x: 882.0
     y: 600.0
   }
   size {
-    x: 92.0
+    x: 100.0
     y: 34.0
   }
   color {
