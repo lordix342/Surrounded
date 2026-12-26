@@ -93,7 +93,7 @@ M.CATALOG = {
 		id = "sunfire_blast",
 		title = "Sunfire Blast",
 		desc = "Deals 35 holy damage to all monsters",
-		icon = "card_shield",
+		icon = "card_sunfire",
 		repeatable = true,
 		damage = 35,
 	},

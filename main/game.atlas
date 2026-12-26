@@ -131,6 +131,9 @@ images {
   image: "/assets/cards/card_shield.png"
 }
 images {
+  image: "/assets/cards/card_sunfire.png"
+}
+images {
   image: "/assets/cards/card_dagger.png"
 }
 images {
