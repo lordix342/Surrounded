@@ -71,10 +71,14 @@ local function apply_biome_arena(self, biome_id)
 	pathfinding.rebuild(msg.url(biome.tilemap_url))
 
 	local stage_num = biome.index or 1
+	game_state.biome_stage_time = 0
+	game_state.biome_duration = biome.duration or 120
+	game_state.biome_boss_active = false
 	msg.post("/gui#gui", "update_biome", {
 		index = stage_num,
 		total = #biomes_data.ORDER,
 		name = biome.name,
+		accent = biome.accent,
 	})
 end
 
@@ -212,16 +216,24 @@ local function spawn_enemy(self)
 	local speed = ENEMY_SPEED_BY_LEVEL[level]
 	local damage = ENEMY_DAMAGE_BY_LEVEL[level]
 
-	-- Biome scaling boost + gentle overtime scaling
+	-- Biome scaling boost + gentle overtime scaling (5 biomes)
 	local biome_idx = (self.current_biome and self.current_biome.index) or 1
 	if biome_idx == 2 then
-		hp = math.floor(hp * 1.25)
-		damage = math.floor(damage * 1.15)
-		speed = math.floor(speed * 1.06)
+		hp = math.floor(hp * 1.22)
+		damage = math.floor(damage * 1.14)
+		speed = math.floor(speed * 1.05)
 	elseif biome_idx == 3 then
-		hp = math.floor(hp * 1.55)
-		damage = math.floor(damage * 1.30)
+		hp = math.floor(hp * 1.42)
+		damage = math.floor(damage * 1.24)
+		speed = math.floor(speed * 1.08)
+	elseif biome_idx == 4 then
+		hp = math.floor(hp * 1.65)
+		damage = math.floor(damage * 1.35)
 		speed = math.floor(speed * 1.12)
+	elseif biome_idx >= 5 then
+		hp = math.floor(hp * 1.92)
+		damage = math.floor(damage * 1.48)
+		speed = math.floor(speed * 1.16)
 	end
 
 	if self.elapsed_time > 100 then
@@ -316,6 +328,9 @@ function update(self, dt)
 	self.spawn_timer = self.spawn_timer - dt
 
 	local biome = self.current_biome or biomes_data.BY_ID.crypt
+	game_state.biome_stage_time = self.stage_time
+	game_state.biome_duration = biome.duration or 120
+	game_state.biome_boss_active = self.biome_boss_spawned == true
 	local ok_h, hero_pos = pcall(go.get_position, msg.url("/hero_ob"))
 
 	-- 1. Atmospheric ambient biome particles
@@ -411,7 +426,7 @@ function update(self, dt)
 			end
 			if self.stage_time >= biome.duration and not self.biome_boss_spawned then
 				self.biome_boss_spawned = true
-				local label_id = (biome.id == "desert") and 2 or 0
+				local label_id = bcfg.label_id or 0
 				spawn_boss(self, bcfg.type, bcfg.hp, bcfg.spd, bcfg.dmg, not bcfg.is_final, bcfg.has_volley, label_id)
 			end
 		end
@@ -471,10 +486,30 @@ function on_message(self, message_id, message)
 			msg.post("/hero_ob#controller", "biome_entered", { position = safe_center })
 			sound_manager.play_evolution()
 			msg.post("/gui#gui", "boss_warning", {
-				title = string.format("BIOME %d/3: %s", next_biome.index, next_biome.name),
+				title = string.format("BIOME %d/%d: %s", next_biome.index, #biomes_data.ORDER, next_biome.name),
 				duration = 3.2,
 				raw = true,
 			})
+		end
+		return
+	end
+
+	if message_id == hash("spawn_dust") then
+		local pos = message.position
+		if pos and is_finite_vector3(pos) then
+			local count = math.min(5, message.count or 1)
+			for _ = 1, count do
+				factory.create("#particle_factory", vmath.vector3(pos.x + (math.random() - 0.5) * 10, pos.y - 7 + (math.random() - 0.5) * 4, 0.06), nil, {
+					vx = (math.random() - 0.5) * 28,
+					vy = 6 + math.random() * 14,
+					tint_r = 0.85,
+					tint_g = 0.84,
+					tint_b = 0.90,
+					alpha = 0.52,
+					p_scale = 0.85 + math.random() * 0.4,
+					lifetime = 0.34 + math.random() * 0.14,
+				})
+			end
 		end
 		return
 	end

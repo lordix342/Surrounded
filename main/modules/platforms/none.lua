@@ -13,16 +13,10 @@ function M.init(_)
 	return false
 end
 
-function M.set_mute_change_callback(_)
-end
-
 function M.gameplay_start()
 end
 
 function M.gameplay_stop()
-end
-
-function M.force_reset_state()
 end
 
 function M.happytime()
@@ -31,20 +25,9 @@ end
 function M.report_progress(_)
 end
 
-function M.is_ad_in_progress()
-	return false
-end
-
-function M.show_midgame_ad(_, on_done)
-	if on_done then
-		on_done()
-	end
-	return false
-end
-
-function M.show_rewarded_ad(_, on_fail)
-	if on_fail then
-		on_fail()
+function M.request_ad(_, _, on_complete)
+	if on_complete then
+		on_complete(false)
 	end
 	return false
 end

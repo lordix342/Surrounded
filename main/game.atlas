@@ -179,6 +179,9 @@ images {
   image: "/assets/skills/fx_hazard_circle.png"
 }
 images {
+  image: "/assets/skills/fx_shadow.png"
+}
+images {
   image: "/assets/ui/ui_frame_timer.png"
 }
 images {

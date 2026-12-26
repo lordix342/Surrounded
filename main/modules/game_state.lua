@@ -96,6 +96,11 @@ M.biome_claimed_gold = 0
 M.hero_slow_timer = 0
 M.hero_slow_factor = 1.0
 M.hero_invuln_timer = 0
+M.dash_cd = 0
+M.dash_max_cd = 3.2
+M.biome_stage_time = 0
+M.biome_duration = 120
+M.biome_boss_active = false
 M.meta_damage_bonus = 0
 M.meta_magnet_bonus = 0
 M.meta_chest_chance_bonus = 0
@@ -569,6 +574,11 @@ function M.reset()
 	M.hero_slow_timer = 0
 	M.hero_slow_factor = 1.0
 	M.hero_invuln_timer = 0
+	M.dash_cd = 0
+	M.dash_max_cd = 3.2
+	M.biome_stage_time = 0
+	M.biome_duration = 120
+	M.biome_boss_active = false
 	M.evolutions = {}
 	M.apply_hero(heroes_data.DEFAULT_HERO)
 end

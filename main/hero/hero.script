@@ -6,6 +6,10 @@ local sound_manager = require("main.modules.sound_manager")
 
 local MOVE_SPEED = 160
 local MAX_HERO_SPEED = 230
+local DASH_DURATION = 0.18
+local DASH_SPEED_MULT = 2.85
+local DASH_COOLDOWN = 3.2
+local DASH_INVULN = 0.32
 local STOP_DISTANCE = 2
 local MAX_WEAPON_LEVEL = 5
 local MAX_WEAPON_COUNT = 7
@@ -219,6 +223,38 @@ function on_input(self, action_id, action)
 	elseif action_id == hash("right") then
 		self.key_right = not action.released
 		return
+	elseif action_id == hash("dash") and action.pressed then
+		if game_state.is_running() and (self.dash_cd or 0) <= 0 and (self.dash_timer or 0) <= 0 then
+			local dx = (self.key_right and 1 or 0) - (self.key_left and 1 or 0)
+			local dy = (self.key_up and 1 or 0) - (self.key_down and 1 or 0)
+			if dx == 0 and dy == 0 and self.has_target then
+				local cur = go.get_position()
+				local tv = self.target_pos - cur
+				tv.z = 0
+				if vmath.length(tv) > 2 then
+					dx, dy = tv.x, tv.y
+				end
+			end
+			if dx == 0 and dy == 0 then
+				dx = self.facing_x or 1
+				dy = self.facing_y or 0
+			end
+			local len = math.sqrt(dx * dx + dy * dy)
+			self.dash_dir = vmath.vector3(dx / math.max(0.001, len), dy / math.max(0.001, len), 0)
+			self.dash_timer = DASH_DURATION
+			self.dash_cd = DASH_COOLDOWN
+			game_state.dash_cd = self.dash_cd
+			game_state.dash_max_cd = DASH_COOLDOWN
+			game_state.hero_invuln_timer = math.max(game_state.hero_invuln_timer or 0, DASH_INVULN)
+			sound_manager.play_dagger()
+			local hpos = go.get_position()
+			msg.post("/controller", "spawn_lightning_fx", {
+				kind = "ring", position = vmath.vector3(hpos.x, hpos.y, 0.08),
+				r = 0.65, g = 1.65, b = 2.4, scale_mult = 0.95,
+			})
+			msg.post("/controller", "spawn_dust", { position = hpos, count = 4 })
+		end
+		return
 	end
 
 	-- Mouse and Touch pointer controls
@@ -263,42 +299,45 @@ function update(self, dt)
 		end
 	end
 
-	-- Movement: Keyboard (WASD / Arrows) has top priority, then touch / mouse pointer
-	local hero_slow_mult = ((game_state.hero_slow_timer or 0) > 0) and (game_state.hero_slow_factor or 0.72) or 1.0
-	local kx = (self.key_right and 1 or 0) - (self.key_left and 1 or 0)
-	local ky = (self.key_up and 1 or 0) - (self.key_down and 1 or 0)
-	if kx ~= 0 or ky ~= 0 then
-		self.has_target = false -- Keyboard cancels touch target
-		local move_vec = vmath.vector3(kx, ky, 0)
-		local len = vmath.length(move_vec)
-		if len > 0 then
-			local direction = move_vec / len
-			if direction.x < -0.05 then
-				sprite.set_hflip("#sprite", true)
-			elseif direction.x > 0.05 then
-				sprite.set_hflip("#sprite", false)
-			end
-			local raw_speed = (self.move_speed or MOVE_SPEED) * (game_state.swift_speed_mult or 1.0) * hero_slow_mult
-			local hero_speed = math.min(game_state.hero_max_speed or MAX_HERO_SPEED, raw_speed)
-			local step = hero_speed * dt
-			local current = go.get_position()
-			local next_pos = clamp_to_arena(current + direction * step)
-			next_pos.z = current.z
-			if is_finite_vector3(next_pos) then
-				go.set_position(next_pos)
-			end
-		end
-	elseif self.has_target then
-		local current = go.get_position()
-		if is_finite_vector3(current) and is_finite_vector3(self.target_pos) then
-			local to_target = self.target_pos - current
-			to_target.z = 0
-			local distance = vmath.length(to_target)
+	-- Tick dash cooldown
+	if (self.dash_cd or 0) > 0 then
+		self.dash_cd = math.max(0, self.dash_cd - dt)
+	end
+	game_state.dash_cd = self.dash_cd or 0
+	game_state.dash_max_cd = DASH_COOLDOWN
 
-			if distance <= STOP_DISTANCE then
-				self.has_target = false
-			else
-				local direction = to_target / distance
+	-- Movement: Dash > Keyboard (WASD / Arrows) > touch / mouse pointer
+	local hero_slow_mult = ((game_state.hero_slow_timer or 0) > 0) and (game_state.hero_slow_factor or 0.72) or 1.0
+	local is_moving = false
+	if (self.dash_timer or 0) > 0 then
+		self.dash_timer = math.max(0, self.dash_timer - dt)
+		is_moving = true
+		local base_spd = math.min(game_state.hero_max_speed or MAX_HERO_SPEED, (self.move_speed or MOVE_SPEED) * (game_state.swift_speed_mult or 1.0))
+		local step = base_spd * DASH_SPEED_MULT * dt
+		local d = self.dash_dir or vmath.vector3(self.facing_x or 1, 0, 0)
+		local current = go.get_position()
+		local next_pos = clamp_to_arena(current + d * step)
+		next_pos.z = current.z
+		if is_finite_vector3(next_pos) then
+			go.set_position(next_pos)
+		end
+		self.dust_timer = (self.dust_timer or 0) - dt
+		if self.dust_timer <= 0 then
+			self.dust_timer = 0.055
+			msg.post("/controller", "spawn_dust", { position = current, count = 1 })
+		end
+	else
+		local kx = (self.key_right and 1 or 0) - (self.key_left and 1 or 0)
+		local ky = (self.key_up and 1 or 0) - (self.key_down and 1 or 0)
+		if kx ~= 0 or ky ~= 0 then
+			self.has_target = false -- Keyboard cancels touch target
+			local move_vec = vmath.vector3(kx, ky, 0)
+			local len = vmath.length(move_vec)
+			if len > 0 then
+				is_moving = true
+				local direction = move_vec / len
+				self.facing_x = direction.x
+				self.facing_y = direction.y
 				if direction.x < -0.05 then
 					sprite.set_hflip("#sprite", true)
 				elseif direction.x > 0.05 then
@@ -307,17 +346,64 @@ function update(self, dt)
 				local raw_speed = (self.move_speed or MOVE_SPEED) * (game_state.swift_speed_mult or 1.0) * hero_slow_mult
 				local hero_speed = math.min(game_state.hero_max_speed or MAX_HERO_SPEED, raw_speed)
 				local step = hero_speed * dt
-				if step > distance then
-					step = distance
-				end
-
+				local current = go.get_position()
 				local next_pos = clamp_to_arena(current + direction * step)
 				next_pos.z = current.z
 				if is_finite_vector3(next_pos) then
 					go.set_position(next_pos)
 				end
 			end
+		elseif self.has_target then
+			local current = go.get_position()
+			if is_finite_vector3(current) and is_finite_vector3(self.target_pos) then
+				local to_target = self.target_pos - current
+				to_target.z = 0
+				local distance = vmath.length(to_target)
+
+				if distance <= STOP_DISTANCE then
+					self.has_target = false
+				else
+					is_moving = true
+					local direction = to_target / distance
+					self.facing_x = direction.x
+					self.facing_y = direction.y
+					if direction.x < -0.05 then
+						sprite.set_hflip("#sprite", true)
+					elseif direction.x > 0.05 then
+						sprite.set_hflip("#sprite", false)
+					end
+					local raw_speed = (self.move_speed or MOVE_SPEED) * (game_state.swift_speed_mult or 1.0) * hero_slow_mult
+					local hero_speed = math.min(game_state.hero_max_speed or MAX_HERO_SPEED, raw_speed)
+					local step = hero_speed * dt
+					if step > distance then
+						step = distance
+					end
+
+					local next_pos = clamp_to_arena(current + direction * step)
+					next_pos.z = current.z
+					if is_finite_vector3(next_pos) then
+						go.set_position(next_pos)
+					end
+				end
+			end
 		end
+	end
+
+	-- Procedural hero animation (squash-and-stretch on #sprite + subtle dust puffs!)
+	self.hero_anim_time = (self.hero_anim_time or 0) + dt
+	if (self.dash_timer or 0) > 0 then
+		go.set("#sprite", "scale", vmath.vector3(1.26, 0.78, 1.0))
+	elseif is_moving then
+		local bob = math.abs(math.sin(self.hero_anim_time * 13.0))
+		go.set("#sprite", "scale", vmath.vector3(1.07 - 0.14 * bob, 0.93 + 0.15 * bob, 1.0))
+		self.dust_timer = (self.dust_timer or 0) - dt
+		if self.dust_timer <= 0 then
+			self.dust_timer = 0.24
+			msg.post("/controller", "spawn_dust", { position = go.get_position(), count = 1 })
+		end
+	else
+		local breathe = math.sin(self.hero_anim_time * 3.4)
+		go.set("#sprite", "scale", vmath.vector3(1.0 + 0.035 * breathe, 1.0 - 0.035 * breathe, 1.0))
 	end
 
 	-- Vitality Health Regeneration (game_state is the single source of truth for HP/Max HP)
@@ -811,6 +897,8 @@ function on_message(self, message_id, message)
 	if message_id == hash("biome_entered") then
 		self.has_target = false
 		self.pointer_down = false
+		self.dash_timer = 0
+		self.dash_cd = 0
 		self.move_speed = math.max(self.move_speed or MOVE_SPEED, game_state.hero_base_speed or MOVE_SPEED)
 		local pos = message.position or vmath.vector3(0, 0, 0.1)
 		go.set_position(vmath.vector3(pos.x, pos.y, 0.1))
@@ -829,6 +917,32 @@ function on_message(self, message_id, message)
 		return
 	end
 
+	if message_id == hash("trigger_dash") then
+		if game_state.is_running() and (self.dash_cd or 0) <= 0 and (self.dash_timer or 0) <= 0 then
+			local dx = (self.key_right and 1 or 0) - (self.key_left and 1 or 0)
+			local dy = (self.key_up and 1 or 0) - (self.key_down and 1 or 0)
+			if dx == 0 and dy == 0 then
+				dx = self.facing_x or 1
+				dy = self.facing_y or 0
+			end
+			local len = math.sqrt(dx * dx + dy * dy)
+			self.dash_dir = vmath.vector3(dx / math.max(0.001, len), dy / math.max(0.001, len), 0)
+			self.dash_timer = DASH_DURATION
+			self.dash_cd = DASH_COOLDOWN
+			game_state.dash_cd = self.dash_cd
+			game_state.dash_max_cd = DASH_COOLDOWN
+			game_state.hero_invuln_timer = math.max(game_state.hero_invuln_timer or 0, DASH_INVULN)
+			sound_manager.play_dagger()
+			local hpos = go.get_position()
+			msg.post("/controller", "spawn_lightning_fx", {
+				kind = "ring", position = vmath.vector3(hpos.x, hpos.y, 0.08),
+				r = 0.65, g = 1.65, b = 2.4, scale_mult = 0.95,
+			})
+			msg.post("/controller", "spawn_dust", { position = hpos, count = 4 })
+		end
+		return
+	end
+
 	if message_id == hash("add_meta_speed") then
 		self.move_speed = (self.move_speed or MOVE_SPEED) + (message.delta or 0)
 		return
@@ -837,6 +951,8 @@ function on_message(self, message_id, message)
 	if message_id == hash("revive") then
 		self.has_target = false
 		self.pointer_down = false
+		self.dash_timer = 0
+		self.dash_cd = 0
 		local hpos = go.get_position()
 		local heal = math.max(1, math.floor(game_state.max_health * 0.5))
 		game_state.set_health(heal, game_state.max_health)

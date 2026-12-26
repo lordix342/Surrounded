@@ -251,21 +251,194 @@ nodes {
 nodes {
   position {
     x: 480.0
-    y: 568.0
+    y: 574.0
   }
   size {
-    x: 320.0
+    x: 324.0
     y: 20.0
   }
   color {
-    x: 0.78
-    y: 0.76
-    z: 0.98
+    x: 0.08
+    y: 0.08
+    z: 0.13
+  }
+  type: TYPE_BOX
+  id: "biome_prog_bg"
+  alpha: 0.90
+}
+nodes {
+  position {
+    x: -160.0
+  }
+  size {
+    x: 0.0
+    y: 16.0
+  }
+  color {
+    x: 0.68
+    y: 0.48
+    z: 0.96
+  }
+  type: TYPE_BOX
+  id: "biome_prog_fill"
+  pivot: PIVOT_W
+  parent: "biome_prog_bg"
+  inherit_alpha: true
+  alpha: 0.85
+}
+nodes {
+  size {
+    x: 316.0
+    y: 18.0
+  }
+  color {
+    x: 0.98
+    y: 0.98
+    z: 1.0
   }
   type: TYPE_TEXT
-  text: "1/3 DARK CRYPT"
+  text: "1/5 DARK CRYPT  0:00/2:00"
   font: "game_font_small"
   id: "biome_label"
+  parent: "biome_prog_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -28.0
+    y: -16.0
+  }
+  size {
+    x: 8.0
+    y: 8.0
+  }
+  color {
+    x: 0.68
+    y: 0.48
+    z: 0.96
+  }
+  type: TYPE_BOX
+  id: "biome_pip_1"
+  parent: "biome_prog_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -14.0
+    y: -16.0
+  }
+  size {
+    x: 8.0
+    y: 8.0
+  }
+  color {
+    x: 0.3
+    y: 0.3
+    z: 0.38
+  }
+  type: TYPE_BOX
+  id: "biome_pip_2"
+  parent: "biome_prog_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 0.0
+    y: -16.0
+  }
+  size {
+    x: 8.0
+    y: 8.0
+  }
+  color {
+    x: 0.3
+    y: 0.3
+    z: 0.38
+  }
+  type: TYPE_BOX
+  id: "biome_pip_3"
+  parent: "biome_prog_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 14.0
+    y: -16.0
+  }
+  size {
+    x: 8.0
+    y: 8.0
+  }
+  color {
+    x: 0.3
+    y: 0.3
+    z: 0.38
+  }
+  type: TYPE_BOX
+  id: "biome_pip_4"
+  parent: "biome_prog_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 28.0
+    y: -16.0
+  }
+  size {
+    x: 8.0
+    y: 8.0
+  }
+  color {
+    x: 0.3
+    y: 0.3
+    z: 0.38
+  }
+  type: TYPE_BOX
+  id: "biome_pip_5"
+  parent: "biome_prog_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 84.0
+    y: 36.0
+  }
+  size {
+    x: 142.0
+    y: 34.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_dark"
+  id: "dash_hud_btn"
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+  alpha: 0.94
+}
+nodes {
+  size {
+    x: 132.0
+    y: 28.0
+  }
+  color {
+    x: 0.45
+    y: 0.95
+    z: 1.0
+  }
+  type: TYPE_TEXT
+  text: "DASH [SPACE]"
+  font: "game_font_small"
+  id: "dash_hud_label"
+  parent: "dash_hud_btn"
+  inherit_alpha: true
 }
 nodes {
   position {

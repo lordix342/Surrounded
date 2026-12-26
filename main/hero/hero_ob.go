@@ -23,6 +23,25 @@ embedded_components {
   }
 }
 embedded_components {
+  id: "shadow"
+  type: "sprite"
+  data: "default_animation: \"fx_shadow\"\n"
+  "material: \"/builtins/materials/sprite.material\"\n"
+  "textures {\n"
+  "  sampler: \"texture_sampler\"\n"
+  "  texture: \"/main/game.atlas\"\n"
+  "}\n"
+  ""
+  position {
+    y: -8.0
+    z: 0.044
+  }
+  scale {
+    x: 0.72
+    y: 0.72
+  }
+}
+embedded_components {
   id: "aura_sprite"
   type: "sprite"
   data: "default_animation: \"aura_circle\"\n"

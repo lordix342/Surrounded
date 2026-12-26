@@ -135,10 +135,27 @@ function init(self)
 	go.set_position(pos)
 
 	apply_enemy_visual(self)
+	self.recoil_timer = 0
+	self.boss_tint = vmath.vector4(1.0, 1.0, 1.0, 1.0)
+	self.volley_color = { 2.4, 0.65, 0.2 }
 	if self.boss_label_id == 2 and self.is_boss then
 		self.boss_name = "INFERNO WARLORD"
-		go.set("#sprite", "tint", vmath.vector4(1.45, 0.72, 0.45, 1.0))
+		self.boss_tint = vmath.vector4(1.45, 0.72, 0.45, 1.0)
+		self.volley_color = { 2.4, 0.65, 0.2 }
+		go.set("#sprite", "tint", self.boss_tint)
+	elseif self.boss_label_id == 3 and self.is_boss then
+		self.boss_name = "GLACIAL TYRANT"
+		self.boss_tint = vmath.vector4(0.68, 1.25, 1.65, 1.0)
+		self.volley_color = { 0.55, 1.65, 2.5 }
+		go.set("#sprite", "tint", self.boss_tint)
+	elseif self.boss_label_id == 4 and self.is_boss then
+		self.boss_name = "PLAGUE LORD"
+		self.boss_tint = vmath.vector4(0.72, 1.48, 0.55, 1.0)
+		self.volley_color = { 0.55, 2.2, 0.35 }
+		go.set("#sprite", "tint", self.boss_tint)
 	end
+	local s_scale = self.is_boss and 0.92 or (self.is_golem and 0.85 or (self.is_bat and 0.48 or 0.66))
+	pcall(go.set, "#shadow", "scale", vmath.vector3(s_scale, s_scale, 1.0))
 	if self.is_biome_boss then
 		self.is_boss = true
 		self.base_scale = math.max(self.base_scale or 1.4, 1.6)
@@ -244,9 +261,10 @@ function update(self, dt)
 		if self.telegraph_timer and self.telegraph_timer > 0 then
 			self.telegraph_timer = self.telegraph_timer - dt
 			local pulse = 0.5 + 0.5 * math.sin(self.telegraph_timer * 24.0)
-			go.set("#sprite", "tint", vmath.vector4(1.6 + 1.1 * pulse, 0.65 + 0.3 * pulse, 0.25, 1.0))
+			local vc = self.volley_color or { 2.4, 0.65, 0.2 }
+			go.set("#sprite", "tint", vmath.vector4(vc[1] * (0.65 + 0.45 * pulse), vc[2] * (0.7 + 0.35 * pulse), vc[3] * (0.7 + 0.35 * pulse), 1.0))
 			if self.telegraph_timer <= 0 then
-				go.set("#sprite", "tint", vmath.vector4(1.45, 0.72, 0.45, 1.0))
+				go.set("#sprite", "tint", self.boss_tint or vmath.vector4(1, 1, 1, 1))
 				local bolt_count = 6
 				local step_ang = (math.pi * 2) / bolt_count
 				self.spiral_offset = (self.spiral_offset or 0) + 0.32
@@ -264,9 +282,7 @@ function update(self, dt)
 				msg.post("/controller", "spawn_lightning_fx", {
 					kind = "ring",
 					position = my_pos,
-					r = 2.4,
-					g = 0.65,
-					b = 0.2,
+					r = vc[1], g = vc[2], b = vc[3],
 					scale_mult = 1.65,
 				})
 				sound_manager.play_lightning()
@@ -279,11 +295,47 @@ function update(self, dt)
 		end
 	end
 
-	-- Bat wing-flap animation (uses sprite scale, never invalid sprite position property)
+	-- Procedural archetype animations (sprite scale + GO euler.z tilt; never #sprite euler.z/position.y!)
+	self.anim_time = (self.anim_time or 0) + dt
+	if self.recoil_timer and self.recoil_timer > 0 then
+		self.recoil_timer = math.max(0, self.recoil_timer - dt)
+	end
+	local t = self.anim_time
 	if self.is_bat then
-		self.anim_time = (self.anim_time or 0) + dt
-		local flap = math.sin(self.anim_time * 15.0)
+		local flap = math.sin(t * 15.0)
 		go.set("#sprite", "scale", vmath.vector3(1.0 + 0.14 * flap, 1.0 - 0.12 * flap, 1.0))
+		go.set(".", "euler.z", math.sin(t * 7.5) * 6.0)
+	elseif self.enemy_type == hash("slime") then
+		local hop = math.abs(math.sin(t * 6.2))
+		go.set("#sprite", "scale", vmath.vector3(1.14 - 0.24 * hop, 0.86 + 0.26 * hop, 1.0))
+		go.set(".", "euler.z", 0)
+	elseif self.is_golem then
+		local stomp = math.sin(t * 3.8)
+		go.set("#sprite", "scale", vmath.vector3(1.0 + 0.05 * math.abs(stomp), 1.0 - 0.06 * math.abs(stomp), 1.0))
+		go.set(".", "euler.z", stomp * 5.0)
+	elseif self.is_boss then
+		local speed = (self.boss_phase == 2) and 10.5 or 4.8
+		local pulse = math.sin(t * speed)
+		local amp = (self.boss_phase == 2) and 0.08 or 0.045
+		go.set("#sprite", "scale", vmath.vector3(1.0 + amp * pulse, 1.0 - amp * pulse, 1.0))
+		go.set(".", "euler.z", pulse * ((self.boss_phase == 2) and 4.5 or 2.8))
+	elseif self.is_archer then
+		if self.telegraph_timer and self.telegraph_timer > 0 then
+			go.set("#sprite", "scale", vmath.vector3(1.12, 0.88, 1.0))
+			go.set(".", "euler.z", 0)
+		elseif self.recoil_timer and self.recoil_timer > 0 then
+			go.set("#sprite", "scale", vmath.vector3(0.86, 1.14, 1.0))
+			go.set(".", "euler.z", -6.0)
+		else
+			local bob = math.sin(t * 6.0)
+			go.set("#sprite", "scale", vmath.vector3(1.0 + 0.04 * bob, 1.0 - 0.04 * bob, 1.0))
+			go.set(".", "euler.z", bob * 3.5)
+		end
+	else
+		-- Classic monsters, skeletons, eyes, zombies
+		local waddle = math.sin(t * 8.2)
+		go.set("#sprite", "scale", vmath.vector3(1.0 + 0.07 * math.abs(waddle), 1.0 - 0.07 * math.abs(waddle), 1.0))
+		go.set(".", "euler.z", waddle * 5.5)
 	end
 
 	-- Archer ranged attack AI (keeps distance, telegraphs shot, lets player dodge)
@@ -312,6 +364,7 @@ function update(self, dt)
 				})
 				self.shoot_cooldown = 2.6 + math.random() * 0.5
 				self.aim_dir = nil
+				self.recoil_timer = 0.18
 			end
 			return
 		end

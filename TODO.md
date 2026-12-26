@@ -282,4 +282,10 @@
     - Винесено логіку в єдиний фасад `main/modules/platform_sdk.lua` + драйвери `platforms/none.lua` і `platforms/crazygames.lua` (вибір через `surrounded.platform` у `game.project`).
     - Прибрано залежність CrazyGames з базового `game.project` у `build_profiles/crazygames.ini` (+ `build_profiles/itch.ini`).
     - Додано скрипт локальної збірки `scripts/build_platform.ps1` та матрицю в `.github/workflows/deploy-pages.yml` (`Surrounded-web` без SDK на Pages + артефакт `Surrounded-crazygames`).
-*Останнє оновлення: 24.12.2026*
+  - [x] **Анімації, тіні, `DASH`, 5 біомів (по 2 хв), прогрес-бар та єдиний роутер реклами**:
+    - Розширено `platform_sdk.lua` до уніфікованого placement-роутера (`show_interstitial(placement, ...)` / `show_rewarded(placement, ...)`): уся політика cooldown, mute lock і single-fire callback централізована, а драйвери (`none.lua`, `crazygames.lua`) реалізують лише `request_ad(ad_type, placement, cb)`.
+    - Додано м'які тіні (`fx_shadow.png`), процедурні анімації героя (дихання, squash-and-stretch, пилові сліди) та всіх архетипів ворогів (`slime`, `bat`, `golem`, `archer` натяг+віддача, `boss` enraged tremor) — без жодної забороненої властивості `#sprite`.
+    - Додано активний **`DASH`** (`Space` / `Shift` або клікабельна кнопка `DASH [SPACE]` на HUD, `0.18с` ривок, `0.32с` невразливості, `3.2с` CD).
+    - Додано 2 нові біоми з власними тайлсетами та аренами: **3/5 `TOXIC SWAMP`** (`PLAGUE LORD` + `poison_pool`) та **5/5 `ASTRAL VOID`** (космічні острови, `gravity_rift` з безпечним притяганням, фінальний **`OVERLORD MALAKOR`**); **4/5 `FROZEN CITADEL`** отримав боса **`GLACIAL TYRANT`**. Усі біоми скорочено до **2:00 (`120с`)**, `max_tile_count` піднято до `160000`.
+    - Додано стильний HUD прогрес-бар біому (`biome_prog_bg/fill`, 5 індикаторних крапок, динамічний колір теми, пульс `BOSS!`) і `BIOMES: X/5`.
+*Останнє оновлення: 26.12.2026*

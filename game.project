@@ -30,5 +30,5 @@ dependencies#0 = https://github.com/selimanac/defold-astar/archive/master.zip
 platform = web
 
 [tilemap]
-max_tile_count = 120000
+max_tile_count = 160000
 

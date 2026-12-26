@@ -1,3 +1,4 @@
+local pathfinding = require("main.modules.pathfinding")
 local game_state = require("main.modules.game_state")
 local sound_manager = require("main.modules.sound_manager")
 
@@ -22,6 +23,10 @@ function init(self)
 
 	if self.kind == hash("frost_storm") then
 		go.set("#sprite", "tint", vmath.vector4(0.45, 1.25, 2.0, 0.35))
+	elseif self.kind == hash("poison_pool") then
+		go.set("#sprite", "tint", vmath.vector4(0.45, 1.9, 0.35, 0.35))
+	elseif self.kind == hash("gravity_rift") then
+		go.set("#sprite", "tint", vmath.vector4(1.45, 0.45, 2.2, 0.38))
 	else
 		go.set("#sprite", "tint", vmath.vector4(2.0, 0.62, 0.15, 0.35))
 	end
@@ -32,22 +37,32 @@ local function erupt(self)
 	local my_pos = go.get_position()
 	local r = self.radius or 44.0
 	local is_frost = (self.kind == hash("frost_storm"))
+	local is_poison = (self.kind == hash("poison_pool"))
+	local is_void = (self.kind == hash("gravity_rift"))
 
 	if is_frost then
 		go.set("#sprite", "tint", vmath.vector4(0.75, 1.75, 2.6, 0.95))
 		msg.post("/controller", "spawn_lightning_fx", {
-			kind = "ring",
-			position = my_pos,
-			r = 0.55, g = 1.65, b = 2.6,
-			scale_mult = r / 30.0,
+			kind = "ring", position = my_pos,
+			r = 0.55, g = 1.65, b = 2.6, scale_mult = r / 30.0,
+		})
+	elseif is_poison then
+		go.set("#sprite", "tint", vmath.vector4(0.55, 2.2, 0.4, 0.95))
+		msg.post("/controller", "spawn_lightning_fx", {
+			kind = "ring", position = my_pos,
+			r = 0.55, g = 2.1, b = 0.38, scale_mult = r / 30.0,
+		})
+	elseif is_void then
+		go.set("#sprite", "tint", vmath.vector4(1.9, 0.55, 2.8, 0.98))
+		msg.post("/controller", "spawn_lightning_fx", {
+			kind = "ring", position = my_pos,
+			r = 1.85, g = 0.50, b = 2.7, scale_mult = r / 26.0,
 		})
 	else
 		go.set("#sprite", "tint", vmath.vector4(2.6, 1.0, 0.25, 0.95))
 		msg.post("/controller", "spawn_lightning_fx", {
-			kind = "ring",
-			position = my_pos,
-			r = 2.5, g = 0.72, b = 0.18,
-			scale_mult = r / 30.0,
+			kind = "ring", position = my_pos,
+			r = 2.5, g = 0.72, b = 0.18, scale_mult = r / 30.0,
 		})
 	end
 	sound_manager.play_lightning()
@@ -61,9 +76,9 @@ local function erupt(self)
 			if (self.hero_damage or 0) > 0 then
 				msg.post(self.hero_url, "enemy_hit", { damage = self.hero_damage })
 			end
-			if is_frost then
-				game_state.hero_slow_timer = 1.4
-				game_state.hero_slow_factor = 0.72
+			if is_frost or is_poison then
+				game_state.hero_slow_timer = is_poison and 1.8 or 1.4
+				game_state.hero_slow_factor = is_poison and 0.68 or 0.72
 			end
 		end
 	end
@@ -78,14 +93,15 @@ local function erupt(self)
 				if (self.enemy_damage or 0) > 0 then
 					msg.post(enemy_id, "weapon_hit", { damage = self.enemy_damage, source_pos = my_pos })
 				end
-				if is_frost then
-					msg.post(enemy_id, "apply_slow", { duration = 2.5, factor = 0.35 })
+				if is_frost or is_poison then
+					msg.post(enemy_id, "apply_slow", { duration = is_poison and 3.0 or 2.5, factor = is_poison and 0.50 or 0.35 })
 				end
 			end
 		end
 	end)
 
-	go.animate("#sprite", "tint.w", go.PLAYBACK_ONCE_FORWARD, 0.0, go.EASING_INQUAD, 0.32, 0, function()
+	local fade_time = is_poison and 0.85 or 0.34
+	go.animate("#sprite", "tint.w", go.PLAYBACK_ONCE_FORWARD, 0.0, go.EASING_INQUAD, fade_time, 0, function()
 		go.delete()
 	end)
 end
@@ -101,6 +117,40 @@ function update(self, dt)
 	local pulse = 0.5 + 0.5 * math.sin(self.anim_time * (8.0 + p * 18.0))
 	local a = 0.25 + 0.45 * p + 0.20 * pulse
 	go.set("#sprite", "tint.w", math.min(0.95, a))
+
+	-- Gravity rift pulls hero and enemies inward while charging (wall-safe)!
+	if self.kind == hash("gravity_rift") then
+		local my_pos = go.get_position()
+		local pull_r = (self.radius or 52.0) * 1.9
+		local ok_h, hpos = pcall(go.get_position, self.hero_url)
+		if ok_h and hpos and (game_state.hero_invuln_timer or 0) <= 0 then
+			local dh = my_pos - hpos
+			dh.z = 0
+			local dl = vmath.length(dh)
+			if dl > 10 and dl <= pull_r then
+				local next_h = hpos + (dh / dl) * (50.0 * dt)
+				next_h.z = hpos.z
+				if pathfinding.is_walkable_world(next_h) then
+					go.set_position(next_h, self.hero_url)
+				end
+			end
+		end
+		game_state.for_each_enemy(function(enemy_id)
+			local ok_e, epos = pcall(go.get_position, enemy_id)
+			if ok_e and epos then
+				local de = my_pos - epos
+				de.z = 0
+				local dl = vmath.length(de)
+				if dl > 10 and dl <= pull_r then
+					local next_e = epos + (de / dl) * (66.0 * dt)
+					next_e.z = epos.z
+					if pathfinding.is_walkable_world(next_e) then
+						go.set_position(next_e, enemy_id)
+					end
+				end
+			end
+		end)
+	end
 
 	if self.timer <= 0 then
 		erupt(self)

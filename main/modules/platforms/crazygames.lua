@@ -3,15 +3,10 @@ local sound_manager = require("main.modules.sound_manager")
 
 local M = {}
 
-local MIDGAME_COOLDOWN = 180.0
-local MIN_RUN_TIME_FOR_MIDGAME = 60.0
 local CLOUD_SAVE_KEY = "surrounded_save_v1"
 
 local initialized = false
-local is_gameplay_active = false
-local ad_in_progress = false
 local data_module_failed = false
-local last_midgame_time = -999.0
 local mute_change_callback = nil
 
 function M.get_environment()
@@ -97,35 +92,16 @@ function M.init(on_mute_change)
 	return true
 end
 
-function M.set_mute_change_callback(cb)
-	mute_change_callback = cb
-end
-
 function M.gameplay_start()
-	if is_gameplay_active then
-		return
-	end
-	is_gameplay_active = true
 	if M.is_available() and crazygames.gameplay_start then
 		pcall(crazygames.gameplay_start)
 	end
 end
 
 function M.gameplay_stop()
-	if not is_gameplay_active then
-		return
-	end
-	is_gameplay_active = false
 	if M.is_available() and crazygames.gameplay_stop then
 		pcall(crazygames.gameplay_stop)
 	end
-end
-
-function M.force_reset_state()
-	if is_gameplay_active then
-		M.gameplay_stop()
-	end
-	ad_in_progress = false
 end
 
 function M.happytime()
@@ -141,99 +117,29 @@ function M.report_progress(percentage)
 	end
 end
 
-function M.is_ad_in_progress()
-	return ad_in_progress
-end
-
-function M.show_midgame_ad(elapsed_seconds, on_done)
-	local finish = function()
-		if on_done then
-			on_done()
-		end
-	end
-
-	if ad_in_progress or not M.is_available() or not crazygames.show_midgame_ad then
-		finish()
+-- Unified driver contract called by platform_sdk.lua (ad_type: "interstitial" | "rewarded")
+function M.request_ad(ad_type, _, on_complete)
+	if not M.is_available() then
+		if on_complete then on_complete(false) end
 		return false
 	end
 
-	local now = os.clock() or 0
-	if (elapsed_seconds or 0) < MIN_RUN_TIME_FOR_MIDGAME or (now - last_midgame_time) < MIDGAME_COOLDOWN then
-		finish()
-		return false
+	if ad_type == "rewarded" and crazygames.show_rewarded_ad then
+		local ok = pcall(crazygames.show_rewarded_ad, function(_, success)
+			if on_complete then on_complete(success == true) end
+		end)
+		if not ok and on_complete then on_complete(false) end
+		return ok
+	elseif ad_type == "interstitial" and crazygames.show_midgame_ad then
+		local ok = pcall(crazygames.show_midgame_ad, function()
+			if on_complete then on_complete(true) end
+		end)
+		if not ok and on_complete then on_complete(false) end
+		return ok
 	end
 
-	M.gameplay_stop()
-	ad_in_progress = true
-	last_midgame_time = now
-	sound_manager.set_ad_mute(true)
-
-	local completed = false
-	local function done_once()
-		if completed then
-			return
-		end
-		completed = true
-		ad_in_progress = false
-		sound_manager.set_ad_mute(false)
-		if mute_change_callback then
-			pcall(mute_change_callback, sound_manager.is_muted())
-		end
-		finish()
-	end
-
-	local ok = pcall(crazygames.show_midgame_ad, function()
-		done_once()
-	end)
-	if not ok then
-		done_once()
-		return false
-	end
-	return true
-end
-
-function M.show_rewarded_ad(on_reward, on_fail)
-	if ad_in_progress or not M.is_available() or not crazygames.show_rewarded_ad then
-		if on_fail then
-			on_fail()
-		end
-		return false
-	end
-
-	M.gameplay_stop()
-	ad_in_progress = true
-	sound_manager.set_ad_mute(true)
-
-	local completed = false
-	local function finish(success)
-		if completed then
-			return
-		end
-		completed = true
-		ad_in_progress = false
-		sound_manager.set_ad_mute(false)
-		if mute_change_callback then
-			pcall(mute_change_callback, sound_manager.is_muted())
-		end
-		if success then
-			if on_reward then
-				on_reward()
-			end
-		else
-			if on_fail then
-				on_fail()
-			end
-		end
-	end
-
-	local ok = pcall(crazygames.show_rewarded_ad, function(_, success)
-		finish(success == true)
-	end)
-	if not ok then
-		finish(false)
-		return false
-	end
-	return true
+	if on_complete then on_complete(false) end
+	return false
 end
 
 return M

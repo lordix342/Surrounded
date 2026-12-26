@@ -17,6 +17,25 @@ embedded_components {
   }
 }
 embedded_components {
+  id: "shadow"
+  type: "sprite"
+  data: "default_animation: \"fx_shadow\"\n"
+  "material: \"/builtins/materials/sprite.material\"\n"
+  "textures {\n"
+  "  sampler: \"texture_sampler\"\n"
+  "  texture: \"/main/game.atlas\"\n"
+  "}\n"
+  ""
+  position {
+    y: -7.0
+    z: 0.02
+  }
+  scale {
+    x: 0.68
+    y: 0.68
+  }
+}
+embedded_components {
   id: "collisionobject"
   type: "collisionobject"
   data: "type: COLLISION_OBJECT_TYPE_KINEMATIC\n"

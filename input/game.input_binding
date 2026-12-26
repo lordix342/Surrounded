@@ -59,6 +59,18 @@ key_trigger {
   action: "confirm"
 }
 key_trigger {
+  input: KEY_SPACE
+  action: "dash"
+}
+key_trigger {
+  input: KEY_LSHIFT
+  action: "dash"
+}
+key_trigger {
+  input: KEY_RSHIFT
+  action: "dash"
+}
+key_trigger {
   input: KEY_1
   action: "select_1"
 }
