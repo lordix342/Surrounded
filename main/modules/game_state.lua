@@ -81,6 +81,11 @@ M.run_kills = 0
 M.run_bosses_killed = 0
 M.run_damage_dealt = 0
 M.run_time = 0
+M.combo_count = 0
+M.combo_timer = 0
+M.combo_max_time = 3.2
+M.best_combo = 0
+M.free_rerolls = 1
 M.run_finalized = false
 M.banked_run_gold = 0
 M.banked_run_kills = 0
@@ -183,6 +188,39 @@ end
 
 function M.add_run_damage(amount)
 	M.run_damage_dealt = (M.run_damage_dealt or 0) + math.max(0, math.floor(amount or 0))
+end
+
+function M.get_combo_info(count)
+	local c = count or M.combo_count or 0
+	if c >= 35 then
+		return c, 4, "GODLIKE!", 1.75
+	elseif c >= 20 then
+		return c, 3, "UNSTOPPABLE!", 1.50
+	elseif c >= 10 then
+		return c, 2, "RAMPAGE!", 1.30
+	elseif c >= 5 then
+		return c, 1, "STREAK!", 1.15
+	end
+	return c, 0, "", 1.0
+end
+
+function M.register_combo_kill()
+	M.combo_count = (M.combo_count or 0) + 1
+	M.combo_timer = M.combo_max_time or 3.2
+	if M.combo_count > (M.best_combo or 0) then
+		M.best_combo = M.combo_count
+	end
+	return M.get_combo_info(M.combo_count)
+end
+
+function M.tick_combo(dt)
+	if (M.combo_count or 0) <= 0 then
+		return
+	end
+	M.combo_timer = math.max(0, (M.combo_timer or 0) - dt)
+	if M.combo_timer <= 0 then
+		M.combo_count = 0
+	end
 end
 
 function M.get_hero()
@@ -559,6 +597,10 @@ function M.reset()
 	M.run_bosses_killed = 0
 	M.run_damage_dealt = 0
 	M.run_time = 0
+	M.combo_count = 0
+	M.combo_timer = 0
+	M.best_combo = 0
+	M.free_rerolls = 1
 	M.run_finalized = false
 	M.banked_run_gold = 0
 	M.banked_run_kills = 0

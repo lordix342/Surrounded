@@ -296,4 +296,9 @@
     - Згенеровано 4 нові чіткі `24×24` спрайти (`boss_crypt.png`, `boss_inferno.png`, `boss_plague.png`, `boss_glacial.png`) та оновлено фінального **`boss_final.png`** в стилі `ASTRAL VOID`.
     - Нові назви в `biomes_data.lua` та `heroes_data.BOSS_INFO`: **`GRAVEWARD MALGRIM`** (Crypt), **`PYROCLAST IGNIS`** (Desert), **`MIREFIEND VORGOTH`** (Swamp), **`FROSTKING BOREALIS`** (Frost), **`OVERLORD MALAKOR`** (Void).
     - Виправлено скидання `tint` після hit-flash в `enemy.script` (тепер повертається до `self.boss_tint`, включно з Phase 2 enraged-сяйвом Малакора).
+  - [x] **Елітні вороги (Чемпіони), `KILL STREAK`, міні-панель екіпірування та `Reroll`**:
+    - У `enemy.go` додано `#elite_aura` (`aura_circle`, `z: 0.03`), а в `enemy.script` / `game_controller.script` — рідкісний спавн **Золотих** (`elite_tier=1`: `×2.9 HP`, `3–4` монети, `3× XP`, `35%` скриня) та **Фіолетових** чемпіонів (`elite_tier=2`: `×3.6 HP`, **`100%` скриня**, `4× XP`) з пульсуючою аурою й кільцевим спалахом при смерті.
+    - Додано систему комбо **`KILL STREAK`** у `game_state.lua` (`combo_max_time = 3.2с`, рівні `STREAK +15%` / `RAMPAGE +30%` / `UNSTOPPABLE +50%` / `GODLIKE +75%` до XP і золота) + анімований віджет `combo_root` із таймер-смужкою.
+    - Додано **міні-іконки активної зброї/аур/блискавок/еволюцій** (`gear_hud_root`, 6 слотів під XP-баром із золотим/кольоровим пульсом і `*` для еволюцій).
+    - Додано кнопку **`Reroll`** під картками скрині (`1` безкоштовний за забіг через `game_state.free_rerolls`, далі `platform_sdk.show_rewarded("chest_reroll", ...)` або неактивний `USED` на платформах без реклами).
 *Останнє оновлення: 26.12.2026*

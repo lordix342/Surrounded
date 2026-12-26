@@ -36,6 +36,24 @@ embedded_components {
   }
 }
 embedded_components {
+  id: "elite_aura"
+  type: "sprite"
+  data: "default_animation: \"aura_circle\"\n"
+  "material: \"/builtins/materials/sprite.material\"\n"
+  "textures {\n"
+  "  sampler: \"texture_sampler\"\n"
+  "  texture: \"/main/game.atlas\"\n"
+  "}\n"
+  ""
+  position {
+    z: 0.03
+  }
+  scale {
+    x: 0.24
+    y: 0.24
+  }
+}
+embedded_components {
   id: "collisionobject"
   type: "collisionobject"
   data: "type: COLLISION_OBJECT_TYPE_KINEMATIC\n"

@@ -723,6 +723,75 @@ local function pick_random_upgrades()
 	return picked
 end
 
+local function refresh_reroll_btn(self)
+	if not self.reroll_btn then
+		return
+	end
+	local free_left = game_state.free_rerolls or 0
+	if free_left > 0 then
+		gui.set_text(self.reroll_btn_label, string.format("REROLL (FREE: %d)", free_left))
+		gui.set_color(self.reroll_btn, vmath.vector3(1.0, 1.0, 1.0))
+		gui.set_color(self.reroll_btn_label, vmath.vector3(1.0, 0.96, 0.85))
+		gui.set_alpha(self.reroll_btn, 1.0)
+	elseif platform_sdk.is_available() then
+		gui.set_text(self.reroll_btn_label, "REROLL (WATCH AD)")
+		gui.set_color(self.reroll_btn, vmath.vector3(0.95, 0.86, 1.0))
+		gui.set_color(self.reroll_btn_label, vmath.vector3(1.0, 0.92, 0.55))
+		gui.set_alpha(self.reroll_btn, 1.0)
+	else
+		gui.set_text(self.reroll_btn_label, "REROLL (USED)")
+		gui.set_color(self.reroll_btn, vmath.vector3(0.55, 0.55, 0.62))
+		gui.set_color(self.reroll_btn_label, vmath.vector3(0.72, 0.72, 0.78))
+		gui.set_alpha(self.reroll_btn, 0.65)
+	end
+end
+
+local function populate_upgrade_cards(self, avoid_same)
+	local prev = {}
+	if avoid_same and self.active_card_ids then
+		for _, id in ipairs(self.active_card_ids) do
+			prev[id] = true
+		end
+	end
+
+	local picked = pick_random_upgrades()
+	if avoid_same then
+		for _ = 1, 6 do
+			local all_same = (#picked > 0)
+			for _, card in ipairs(picked) do
+				if not prev[card.id] then
+					all_same = false
+					break
+				end
+			end
+			if not all_same then
+				break
+			end
+			picked = pick_random_upgrades()
+		end
+	end
+
+	self.active_card_ids = {}
+	for i = 1, 3 do
+		local card = picked[i]
+		local slot = self.card_slots[i]
+		if card then
+			self.active_card_ids[i] = card.id
+			gui.set_enabled(slot.bg, true)
+			gui.set_text(slot.title, card.title)
+			gui.set_text(slot.desc, upgrades_data.format_card_desc(card.id, game_state.get_card_upgrade_count(card.id)))
+			gui.play_flipbook(slot.icon, hash(card.icon))
+			if avoid_same then
+				gui.set_scale(slot.bg, vmath.vector3(0.90, 0.90, 1.0))
+				gui.animate(slot.bg, "scale", vmath.vector3(1.0, 1.0, 1.0), gui.EASING_OUTBACK, 0.18)
+			end
+		else
+			gui.set_enabled(slot.bg, false)
+		end
+	end
+	refresh_reroll_btn(self)
+end
+
 local function show_upgrades(self)
 	if game_state.dead or self.victory_showing or self.biome_clear_showing or self.skill_tree_showing then
 		return
@@ -737,22 +806,168 @@ local function show_upgrades(self)
 	gui.set_enabled(self.pause_btn, false)
 	gui.set_enabled(self.pause_root, false)
 
-	local picked = pick_random_upgrades()
-	self.active_card_ids = {}
-
-	for i = 1, 3 do
-		local card = picked[i]
-		if card then
-			self.active_card_ids[i] = card.id
-			local slot = self.card_slots[i]
-			gui.set_text(slot.title, card.title)
-			gui.set_text(slot.desc, upgrades_data.format_card_desc(card.id, game_state.get_card_upgrade_count(card.id)))
-			gui.play_flipbook(slot.icon, hash(card.icon))
-		end
-	end
+	populate_upgrade_cards(self, false)
 
 	gui.set_enabled(self.upgrade_root, true)
 	gui.set_scale(self.upgrade_root, vmath.vector3(1, 1, 1))
+end
+
+local function try_reroll_upgrades(self)
+	if not self.upgrade_showing or platform_sdk.is_ad_in_progress() then
+		return
+	end
+	if (game_state.free_rerolls or 0) > 0 then
+		game_state.free_rerolls = game_state.free_rerolls - 1
+		sound_manager.play_coin()
+		populate_upgrade_cards(self, true)
+		self.input_cooldown = 0.20
+	elseif platform_sdk.is_available() then
+		platform_sdk.show_rewarded("chest_reroll", function()
+			if self.upgrade_showing then
+				sound_manager.play_coin()
+				populate_upgrade_cards(self, true)
+				self.input_cooldown = 0.20
+			end
+		end, function()
+			if self.upgrade_showing then
+				refresh_reroll_btn(self)
+			end
+		end)
+	end
+end
+
+local COMBO_COLORS = {
+	[0] = { 0.85, 0.96, 1.0 },
+	[1] = { 1.0, 0.88, 0.25 },
+	[2] = { 1.0, 0.56, 0.16 },
+	[3] = { 0.98, 0.36, 0.92 },
+	[4] = { 1.0, 0.26, 0.26 },
+}
+
+local function refresh_combo_hud(self)
+	if not self.combo_root then
+		return
+	end
+	local count, tier, label, mult = game_state.get_combo_info()
+	if not game_state.is_running() or count < 3 then
+		gui.set_enabled(self.combo_root, false)
+		return
+	end
+
+	gui.set_enabled(self.combo_root, true)
+	gui.set_text(self.combo_count_label, string.format("%dx", count))
+	if mult > 1.0 then
+		local pct = math.floor((mult - 1.0) * 100 + 0.5)
+		gui.set_text(self.combo_tier_label, string.format("%s +%d%%", label, pct))
+	else
+		gui.set_text(self.combo_tier_label, "COMBO")
+	end
+
+	local c = COMBO_COLORS[tier] or COMBO_COLORS[0]
+	gui.set_color(self.combo_count_label, vmath.vector3(c[1], c[2], c[3]))
+	gui.set_color(self.combo_tier_label, vmath.vector3(c[1], c[2], c[3]))
+	gui.set_color(self.combo_bar_fill, vmath.vector3(c[1], c[2], c[3]))
+
+	local ratio = math.max(0, math.min(1, (game_state.combo_timer or 0) / math.max(0.1, game_state.combo_max_time or 3.2)))
+	gui.set_size(self.combo_bar_fill, vmath.vector3(146 * ratio, 6, 0))
+end
+
+local function refresh_gear_hud(self)
+	if not self.gear_hud_root or not self.gear_slots then
+		return
+	end
+	if not game_state.is_running() then
+		gui.set_enabled(self.gear_hud_root, false)
+		return
+	end
+
+	gui.set_enabled(self.gear_hud_root, true)
+	local items = {}
+
+	local total_swords = (game_state.hero_start_swords or 2) + game_state.get_card_upgrade_count("extra_sword")
+	local sword_evo = game_state.has_evolution("blade_storm")
+	table.insert(items, {
+		icon = "card_sword",
+		text = sword_evo and (total_swords .. "*") or tostring(total_swords),
+		evolved = sword_evo,
+		tint = sword_evo and { 1.0, 0.88, 0.32 } or { 0.88, 0.92, 1.0 },
+	})
+
+	if (game_state.dagger_level or 0) > 0 then
+		local evo = game_state.has_evolution("tempest_daggers")
+		table.insert(items, {
+			icon = "card_dagger",
+			text = evo and ("L" .. game_state.dagger_level .. "*") or ("L" .. game_state.dagger_level),
+			evolved = evo,
+			tint = evo and { 0.82, 0.56, 1.0 } or { 0.82, 0.94, 1.0 },
+		})
+	end
+
+	if (game_state.fire_aura_level or 0) > 0 then
+		local evo = game_state.has_evolution("inferno_nova")
+		table.insert(items, {
+			icon = "skill_fire_aura",
+			text = evo and ("L" .. game_state.fire_aura_level .. "*") or ("L" .. game_state.fire_aura_level),
+			evolved = evo,
+			tint = evo and { 1.0, 0.52, 0.18 } or { 1.0, 0.82, 0.62 },
+		})
+	elseif (game_state.frost_aura_level or 0) > 0 then
+		local evo = game_state.has_evolution("absolute_blizzard")
+		table.insert(items, {
+			icon = "skill_frost_aura",
+			text = evo and ("L" .. game_state.frost_aura_level .. "*") or ("L" .. game_state.frost_aura_level),
+			evolved = evo,
+			tint = evo and { 0.42, 0.92, 1.0 } or { 0.72, 0.92, 1.0 },
+		})
+	end
+
+	if (game_state.lightning_level or 0) > 0 then
+		table.insert(items, {
+			icon = "skill_lightning",
+			text = "L" .. game_state.lightning_level,
+			evolved = false,
+			tint = { 1.0, 0.95, 0.55 },
+		})
+	end
+
+	if (game_state.chain_level or 0) > 0 then
+		table.insert(items, {
+			icon = "skill_lightning",
+			text = "C" .. game_state.chain_level,
+			evolved = false,
+			tint = { 0.58, 0.88, 1.0 },
+		})
+	end
+
+	if (game_state.thunder_level or 0) > 0 then
+		table.insert(items, {
+			icon = "skill_thunder",
+			text = "T" .. game_state.thunder_level,
+			evolved = true,
+			tint = { 0.86, 0.58, 1.0 },
+		})
+	end
+
+	for i = 1, 6 do
+		local slot = self.gear_slots[i]
+		local entry = items[i]
+		if entry then
+			gui.set_enabled(slot.bg, true)
+			gui.play_flipbook(slot.icon, hash(entry.icon))
+			gui.set_text(slot.lvl, entry.text)
+			if entry.evolved then
+				local p = 0.5 + 0.5 * math.sin((os.clock() or 0) * 6.0)
+				local t = entry.tint
+				gui.set_color(slot.bg, vmath.vector3(math.min(1.3, t[1] + 0.25 * p), math.min(1.3, t[2] + 0.25 * p), math.min(1.3, t[3] + 0.25 * p)))
+				gui.set_color(slot.lvl, vmath.vector3(1.0, 0.92, 0.35))
+			else
+				gui.set_color(slot.bg, vmath.vector3(0.85, 0.86, 0.95))
+				gui.set_color(slot.lvl, vmath.vector3(0.95, 0.95, 1.0))
+			end
+		else
+			gui.set_enabled(slot.bg, false)
+		end
+	end
 end
 
 local function select_upgrade(self, index)
@@ -839,6 +1054,23 @@ function init(self)
 	self.pause_btn = gui.get_node("pause_btn")
 	self.mute_btn = gui.get_node("mute_btn")
 	self.mute_btn_label = gui.get_node("mute_btn_label")
+	self.reroll_btn = gui.get_node("reroll_btn")
+	self.reroll_btn_label = gui.get_node("reroll_btn_label")
+
+	self.combo_root = gui.get_node("combo_root")
+	self.combo_count_label = gui.get_node("combo_count_label")
+	self.combo_tier_label = gui.get_node("combo_tier_label")
+	self.combo_bar_fill = gui.get_node("combo_bar_fill")
+
+	self.gear_hud_root = gui.get_node("gear_hud_root")
+	self.gear_slots = {}
+	for i = 1, 6 do
+		self.gear_slots[i] = {
+			bg = gui.get_node(string.format("gear_slot_%d_bg", i)),
+			icon = gui.get_node(string.format("gear_slot_%d_icon", i)),
+			lvl = gui.get_node(string.format("gear_slot_%d_lvl", i)),
+		}
+	end
 
 	-- Modals
 	self.pause_root = gui.get_node("pause_root")
@@ -1029,6 +1261,8 @@ function init(self)
 	gui.set_enabled(self.pause_btn, false)
 	gui.set_enabled(self.skills_hud_btn, false)
 	gui.set_enabled(self.mute_btn, true)
+	gui.set_enabled(self.combo_root, false)
+	gui.set_enabled(self.gear_hud_root, false)
 	gui.set_enabled(self.upgrade_root, false)
 	gui.set_enabled(self.skill_tree_root, false)
 	gui.set_enabled(self.tooltip_root, false)
@@ -1067,6 +1301,8 @@ function update(self, dt)
 	refresh_xp(self)
 	refresh_gold_hud(self)
 	refresh_boss_bars(self, dt)
+	refresh_combo_hud(self)
+	refresh_gear_hud(self)
 
 	-- Update stylish Biome Progress Bar
 	if self.biome_prog_bg and not game_state.selecting_hero then
@@ -1146,6 +1382,16 @@ function on_message(self, message_id, message)
 	if message_id == hash("update_kills") then
 		self.kills = message.kills or (self.kills + 1)
 		refresh_kills(self)
+		return
+	end
+
+	if message_id == hash("combo_updated") then
+		refresh_combo_hud(self)
+		if (message.count or 0) >= 3 and self.combo_root and game_state.is_running() then
+			gui.cancel_animations(self.combo_root, "scale")
+			gui.set_scale(self.combo_root, vmath.vector3(1.26, 1.26, 1.0))
+			gui.animate(self.combo_root, "scale", vmath.vector3(1.0, 1.0, 1.0), gui.EASING_OUTBACK, 0.18)
+		end
 		return
 	end
 
@@ -1453,7 +1699,15 @@ function on_input(self, action_id, action)
 
 	-- 2. Upgrade cards modal interaction
 	if self.upgrade_showing then
+		if platform_sdk.is_ad_in_progress() then
+			return true
+		end
 		if self.input_cooldown and self.input_cooldown > 0 then
+			return true
+		end
+		if self.reroll_btn and (gui.pick_node(self.reroll_btn, action.x, action.y)
+			or gui.pick_node(self.reroll_btn_label, action.x, action.y)) then
+			try_reroll_upgrades(self)
 			return true
 		end
 		for i = 1, 3 do

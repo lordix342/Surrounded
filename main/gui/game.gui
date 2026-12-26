@@ -1295,6 +1295,48 @@ nodes {
 }
 nodes {
   position {
+    y: -222.0
+  }
+  size {
+    x: 276.0
+    y: 44.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_btn_gold"
+  id: "reroll_btn"
+  parent: "upgrade_root"
+  inherit_alpha: true
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+}
+nodes {
+  size {
+    x: 260.0
+    y: 34.0
+  }
+  color {
+    x: 1.0
+    y: 0.96
+    z: 0.85
+  }
+  type: TYPE_TEXT
+  text: "REROLL (FREE: 1)"
+  font: "game_font"
+  id: "reroll_btn_label"
+  parent: "reroll_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
     x: 480.0
     y: 320.0
   }
@@ -4458,6 +4500,498 @@ nodes {
   font: "game_font_small"
   id: "mute_btn_label"
   parent: "mute_btn"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 848.0
+    y: 534.0
+  }
+  size {
+    x: 176.0
+    y: 58.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_kills"
+  id: "combo_root"
+  slice9 {
+    x: 10.0
+    y: 10.0
+    z: 10.0
+    w: 10.0
+  }
+  alpha: 0.94
+}
+nodes {
+  position {
+    y: 12.0
+  }
+  size {
+    x: 160.0
+    y: 28.0
+  }
+  color {
+    x: 1.0
+    y: 0.88
+    z: 0.25
+  }
+  type: TYPE_TEXT
+  text: "5x"
+  font: "game_font_large"
+  id: "combo_count_label"
+  parent: "combo_root"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -10.0
+  }
+  size {
+    x: 164.0
+    y: 18.0
+  }
+  color {
+    x: 1.0
+    y: 0.72
+    z: 0.28
+  }
+  type: TYPE_TEXT
+  text: "STREAK! +15%"
+  font: "game_font_small"
+  id: "combo_tier_label"
+  parent: "combo_root"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -22.0
+  }
+  size {
+    x: 146.0
+    y: 6.0
+  }
+  color {
+    x: 0.12
+    y: 0.1
+    z: 0.18
+  }
+  type: TYPE_BOX
+  id: "combo_bar_bg"
+  parent: "combo_root"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: -73.0
+  }
+  size {
+    x: 146.0
+    y: 6.0
+  }
+  color {
+    x: 1.0
+    y: 0.75
+    z: 0.2
+  }
+  type: TYPE_BOX
+  id: "combo_bar_fill"
+  pivot: PIVOT_W
+  parent: "combo_bar_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 30.0
+    y: 552.0
+  }
+  size {
+    x: 220.0
+    y: 34.0
+  }
+  color {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+  }
+  type: TYPE_BOX
+  id: "gear_hud_root"
+  alpha: 0.0
+}
+nodes {
+  position {
+    x: 16.0
+  }
+  size {
+    x: 32.0
+    y: 32.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_badge"
+  id: "gear_slot_1_bg"
+  parent: "gear_hud_root"
+  slice9 {
+    x: 8.0
+    y: 8.0
+    z: 8.0
+    w: 8.0
+  }
+}
+nodes {
+  position {
+    y: 2.0
+  }
+  size {
+    x: 22.0
+    y: 22.0
+  }
+  type: TYPE_BOX
+  texture: "game/card_sword"
+  id: "gear_slot_1_icon"
+  parent: "gear_slot_1_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -10.0
+  }
+  scale {
+    x: 0.68
+    y: 0.68
+  }
+  size {
+    x: 42.0
+    y: 16.0
+  }
+  color {
+    x: 1.0
+    y: 0.96
+    z: 0.8
+  }
+  type: TYPE_TEXT
+  text: "2"
+  font: "game_font_small"
+  id: "gear_slot_1_lvl"
+  parent: "gear_slot_1_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 52.0
+  }
+  size {
+    x: 32.0
+    y: 32.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_badge"
+  id: "gear_slot_2_bg"
+  parent: "gear_hud_root"
+  slice9 {
+    x: 8.0
+    y: 8.0
+    z: 8.0
+    w: 8.0
+  }
+}
+nodes {
+  position {
+    y: 2.0
+  }
+  size {
+    x: 22.0
+    y: 22.0
+  }
+  type: TYPE_BOX
+  texture: "game/card_dagger"
+  id: "gear_slot_2_icon"
+  parent: "gear_slot_2_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -10.0
+  }
+  scale {
+    x: 0.68
+    y: 0.68
+  }
+  size {
+    x: 42.0
+    y: 16.0
+  }
+  color {
+    x: 1.0
+    y: 0.96
+    z: 0.8
+  }
+  type: TYPE_TEXT
+  text: "L1"
+  font: "game_font_small"
+  id: "gear_slot_2_lvl"
+  parent: "gear_slot_2_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 88.0
+  }
+  size {
+    x: 32.0
+    y: 32.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_badge"
+  id: "gear_slot_3_bg"
+  parent: "gear_hud_root"
+  slice9 {
+    x: 8.0
+    y: 8.0
+    z: 8.0
+    w: 8.0
+  }
+}
+nodes {
+  position {
+    y: 2.0
+  }
+  size {
+    x: 22.0
+    y: 22.0
+  }
+  type: TYPE_BOX
+  texture: "game/skill_fire_aura"
+  id: "gear_slot_3_icon"
+  parent: "gear_slot_3_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -10.0
+  }
+  scale {
+    x: 0.68
+    y: 0.68
+  }
+  size {
+    x: 42.0
+    y: 16.0
+  }
+  color {
+    x: 1.0
+    y: 0.96
+    z: 0.8
+  }
+  type: TYPE_TEXT
+  text: "L1"
+  font: "game_font_small"
+  id: "gear_slot_3_lvl"
+  parent: "gear_slot_3_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 124.0
+  }
+  size {
+    x: 32.0
+    y: 32.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_badge"
+  id: "gear_slot_4_bg"
+  parent: "gear_hud_root"
+  slice9 {
+    x: 8.0
+    y: 8.0
+    z: 8.0
+    w: 8.0
+  }
+}
+nodes {
+  position {
+    y: 2.0
+  }
+  size {
+    x: 22.0
+    y: 22.0
+  }
+  type: TYPE_BOX
+  texture: "game/skill_frost_aura"
+  id: "gear_slot_4_icon"
+  parent: "gear_slot_4_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -10.0
+  }
+  scale {
+    x: 0.68
+    y: 0.68
+  }
+  size {
+    x: 42.0
+    y: 16.0
+  }
+  color {
+    x: 1.0
+    y: 0.96
+    z: 0.8
+  }
+  type: TYPE_TEXT
+  text: "L1"
+  font: "game_font_small"
+  id: "gear_slot_4_lvl"
+  parent: "gear_slot_4_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 160.0
+  }
+  size {
+    x: 32.0
+    y: 32.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_badge"
+  id: "gear_slot_5_bg"
+  parent: "gear_hud_root"
+  slice9 {
+    x: 8.0
+    y: 8.0
+    z: 8.0
+    w: 8.0
+  }
+}
+nodes {
+  position {
+    y: 2.0
+  }
+  size {
+    x: 22.0
+    y: 22.0
+  }
+  type: TYPE_BOX
+  texture: "game/skill_lightning"
+  id: "gear_slot_5_icon"
+  parent: "gear_slot_5_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -10.0
+  }
+  scale {
+    x: 0.68
+    y: 0.68
+  }
+  size {
+    x: 42.0
+    y: 16.0
+  }
+  color {
+    x: 1.0
+    y: 0.96
+    z: 0.8
+  }
+  type: TYPE_TEXT
+  text: "L1"
+  font: "game_font_small"
+  id: "gear_slot_5_lvl"
+  parent: "gear_slot_5_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    x: 196.0
+  }
+  size {
+    x: 32.0
+    y: 32.0
+  }
+  color {
+    x: 1.0
+    y: 1.0
+    z: 1.0
+  }
+  type: TYPE_BOX
+  texture: "game/ui_frame_badge"
+  id: "gear_slot_6_bg"
+  parent: "gear_hud_root"
+  slice9 {
+    x: 8.0
+    y: 8.0
+    z: 8.0
+    w: 8.0
+  }
+}
+nodes {
+  position {
+    y: 2.0
+  }
+  size {
+    x: 22.0
+    y: 22.0
+  }
+  type: TYPE_BOX
+  texture: "game/skill_thunder"
+  id: "gear_slot_6_icon"
+  parent: "gear_slot_6_bg"
+  inherit_alpha: true
+}
+nodes {
+  position {
+    y: -10.0
+  }
+  scale {
+    x: 0.68
+    y: 0.68
+  }
+  size {
+    x: 42.0
+    y: 16.0
+  }
+  color {
+    x: 1.0
+    y: 0.96
+    z: 0.8
+  }
+  type: TYPE_TEXT
+  text: "L1"
+  font: "game_font_small"
+  id: "gear_slot_6_lvl"
+  parent: "gear_slot_6_bg"
   inherit_alpha: true
 }
 material: "/builtins/materials/gui.material"

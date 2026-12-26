@@ -14,6 +14,7 @@ go.property("contact_damage", 5)
 go.property("is_biome_boss", false)
 go.property("has_volley", false)
 go.property("boss_label_id", 0)
+go.property("elite_tier", 0)
 
 local function is_finite_number(value)
 	return value == value and value > -10000 and value < 10000
@@ -191,6 +192,31 @@ function init(self)
 		end
 	end
 	local s_scale = self.is_boss and 0.92 or (self.is_golem and 0.85 or (self.is_bat and 0.48 or 0.66))
+	if not self.is_boss and (self.elite_tier or 0) >= 1 then
+		msg.post("#elite_aura", "enable")
+		if self.elite_tier == 1 then
+			-- Gold Champion
+			self.base_scale = (self.base_scale or 1.0) * 1.30
+			self.kb_resist = math.min(self.kb_resist or 0.45, 0.45)
+			self.xp_mult = math.max(self.xp_mult or 1, 3)
+			self.boss_tint = vmath.vector4(1.22, 1.12, 0.82, 1.0)
+			self.elite_aura_base_tint = { 1.9, 1.35, 0.22 }
+			go.set("#elite_aura", "tint", vmath.vector4(1.9, 1.35, 0.22, 0.82))
+		else
+			-- Void/Purple Champion
+			self.base_scale = (self.base_scale or 1.0) * 1.36
+			self.kb_resist = math.min(self.kb_resist or 0.35, 0.35)
+			self.xp_mult = math.max(self.xp_mult or 1, 4)
+			self.boss_tint = vmath.vector4(1.18, 0.90, 1.34, 1.0)
+			self.elite_aura_base_tint = { 1.55, 0.42, 2.25 }
+			go.set("#elite_aura", "tint", vmath.vector4(1.55, 0.42, 2.25, 0.86))
+		end
+		go.set("#sprite", "tint", self.boss_tint)
+		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
+		s_scale = math.max(s_scale, 0.82)
+	else
+		msg.post("#elite_aura", "disable")
+	end
 	pcall(go.set, "#shadow", "scale", vmath.vector3(s_scale, s_scale, 1.0))
 	if self.is_biome_boss then
 		self.is_boss = true
@@ -333,6 +359,13 @@ function update(self, dt)
 
 	-- Procedural archetype animations (sprite scale + GO euler.z tilt; never #sprite euler.z/position.y!)
 	self.anim_time = (self.anim_time or 0) + dt
+	if (self.elite_tier or 0) >= 1 and not self.is_boss then
+		local ap = 0.5 + 0.5 * math.sin(self.anim_time * 6.5)
+		local asc = 0.21 + 0.065 * ap
+		go.set("#elite_aura", "scale", vmath.vector3(asc, asc, 1.0))
+		local ec = self.elite_aura_base_tint or { 1.9, 1.35, 0.22 }
+		go.set("#elite_aura", "tint", vmath.vector4(ec[1], ec[2], ec[3], 0.55 + 0.35 * ap))
+	end
 	if self.recoil_timer and self.recoil_timer > 0 then
 		self.recoil_timer = math.max(0, self.recoil_timer - dt)
 	end
@@ -645,6 +678,7 @@ function on_message(self, message_id, message, sender)
 			self.is_dying = true
 			sound_manager.play_enemy_death()
 			msg.post("#collisionobject", "disable")
+			msg.post("#elite_aura", "disable")
 			game_state.unregister_enemy(self.id)
 			if self.is_boss then
 				game_state.unregister_boss(self.id)
@@ -657,6 +691,7 @@ function on_message(self, message_id, message, sender)
 				is_biome_boss = self.is_biome_boss or false,
 				is_final_boss = self.is_final_boss or false,
 				is_golem = self.is_golem or false,
+				elite_tier = self.elite_tier or 0,
 				boss_name = self.boss_name,
 				xp_mult = self.xp_mult or 1,
 			})
