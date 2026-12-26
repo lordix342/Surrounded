@@ -42,6 +42,38 @@ local function apply_enemy_visual(self)
 		self.is_boss = true
 		self.boss_name = heroes_data.BOSS_INFO.boss_death_knight.name
 		self.boss_sprite = heroes_data.BOSS_INFO.boss_death_knight.sprite
+	elseif self.enemy_type == hash("boss_crypt") then
+		sprite.play_flipbook("#sprite", hash("boss_crypt"))
+		self.base_scale = 1.62
+		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
+		self.is_boss = true
+		self.boss_name = heroes_data.BOSS_INFO.boss_crypt.name
+		self.boss_sprite = heroes_data.BOSS_INFO.boss_crypt.sprite
+		self.volley_color = { 1.75, 0.72, 2.45 }
+	elseif self.enemy_type == hash("boss_inferno") then
+		sprite.play_flipbook("#sprite", hash("boss_inferno"))
+		self.base_scale = 1.68
+		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
+		self.is_boss = true
+		self.boss_name = heroes_data.BOSS_INFO.boss_inferno.name
+		self.boss_sprite = heroes_data.BOSS_INFO.boss_inferno.sprite
+		self.volley_color = { 2.4, 0.65, 0.2 }
+	elseif self.enemy_type == hash("boss_plague") then
+		sprite.play_flipbook("#sprite", hash("boss_plague"))
+		self.base_scale = 1.65
+		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
+		self.is_boss = true
+		self.boss_name = heroes_data.BOSS_INFO.boss_plague.name
+		self.boss_sprite = heroes_data.BOSS_INFO.boss_plague.sprite
+		self.volley_color = { 0.55, 2.2, 0.35 }
+	elseif self.enemy_type == hash("boss_glacial") then
+		sprite.play_flipbook("#sprite", hash("boss_glacial"))
+		self.base_scale = 1.68
+		go.set_scale(vmath.vector3(self.base_scale, self.base_scale, 1.0))
+		self.is_boss = true
+		self.boss_name = heroes_data.BOSS_INFO.boss_glacial.name
+		self.boss_sprite = heroes_data.BOSS_INFO.boss_glacial.sprite
+		self.volley_color = { 0.55, 1.65, 2.5 }
 	elseif self.enemy_type == hash("boss_final") then
 		sprite.play_flipbook("#sprite", hash("boss_final"))
 		self.base_scale = 1.85
@@ -137,22 +169,26 @@ function init(self)
 	apply_enemy_visual(self)
 	self.recoil_timer = 0
 	self.boss_tint = vmath.vector4(1.0, 1.0, 1.0, 1.0)
-	self.volley_color = { 2.4, 0.65, 0.2 }
-	if self.boss_label_id == 2 and self.is_boss then
-		self.boss_name = "INFERNO WARLORD"
-		self.boss_tint = vmath.vector4(1.45, 0.72, 0.45, 1.0)
+	if not self.volley_color then
 		self.volley_color = { 2.4, 0.65, 0.2 }
-		go.set("#sprite", "tint", self.boss_tint)
-	elseif self.boss_label_id == 3 and self.is_boss then
-		self.boss_name = "GLACIAL TYRANT"
-		self.boss_tint = vmath.vector4(0.68, 1.25, 1.65, 1.0)
-		self.volley_color = { 0.55, 1.65, 2.5 }
-		go.set("#sprite", "tint", self.boss_tint)
-	elseif self.boss_label_id == 4 and self.is_boss then
-		self.boss_name = "PLAGUE LORD"
-		self.boss_tint = vmath.vector4(0.72, 1.48, 0.55, 1.0)
-		self.volley_color = { 0.55, 2.2, 0.35 }
-		go.set("#sprite", "tint", self.boss_tint)
+	end
+	if self.enemy_type == hash("boss_death_knight") and self.is_boss then
+		if self.boss_label_id == 2 then
+			self.boss_name = heroes_data.BOSS_INFO.boss_inferno.name
+			self.boss_tint = vmath.vector4(1.45, 0.72, 0.45, 1.0)
+			self.volley_color = { 2.4, 0.65, 0.2 }
+			go.set("#sprite", "tint", self.boss_tint)
+		elseif self.boss_label_id == 3 then
+			self.boss_name = heroes_data.BOSS_INFO.boss_glacial.name
+			self.boss_tint = vmath.vector4(0.68, 1.25, 1.65, 1.0)
+			self.volley_color = { 0.55, 1.65, 2.5 }
+			go.set("#sprite", "tint", self.boss_tint)
+		elseif self.boss_label_id == 4 then
+			self.boss_name = heroes_data.BOSS_INFO.boss_plague.name
+			self.boss_tint = vmath.vector4(0.72, 1.48, 0.55, 1.0)
+			self.volley_color = { 0.55, 2.2, 0.35 }
+			go.set("#sprite", "tint", self.boss_tint)
+		end
 	end
 	local s_scale = self.is_boss and 0.92 or (self.is_golem and 0.85 or (self.is_bat and 0.48 or 0.66))
 	pcall(go.set, "#shadow", "scale", vmath.vector3(s_scale, s_scale, 1.0))
@@ -543,7 +579,8 @@ function on_message(self, message_id, message, sender)
 			self.boss_phase = 2
 			self.move_speed = self.move_speed * 1.18
 			self.barrage_timer = 0.4
-			go.set("#sprite", "tint", vmath.vector4(1.35, 0.72, 0.65, 1.0))
+			self.boss_tint = vmath.vector4(1.35, 0.72, 0.65, 1.0)
+			go.set("#sprite", "tint", self.boss_tint)
 			msg.post("/controller", "spawn_lightning_fx", {
 				kind = "ring",
 				position = go.get_position(),
@@ -569,7 +606,7 @@ function on_message(self, message_id, message, sender)
 		-- 2. Visual hit flash & squash punch
 		go.cancel_animations("#sprite", "tint")
 		go.set("#sprite", "tint", vmath.vector4(2.2, 0.35, 0.35, 1.0))
-		go.animate("#sprite", "tint", go.PLAYBACK_ONCE_FORWARD, vmath.vector4(1, 1, 1, 1), go.EASING_OUTQUAD, 0.12)
+		go.animate("#sprite", "tint", go.PLAYBACK_ONCE_FORWARD, self.boss_tint or vmath.vector4(1, 1, 1, 1), go.EASING_OUTQUAD, 0.12)
 
 		go.cancel_animations(".", "scale")
 		local base_scale = self.base_scale or (self.is_boss and 1.35 or 1.0)

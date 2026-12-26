@@ -22,6 +22,22 @@ M.BOSS_INFO = {
 		name = "DEATH KNIGHT",
 		sprite = "boss_death_knight",
 	},
+	boss_crypt = {
+		name = "GRAVEWARD MALGRIM",
+		sprite = "boss_crypt",
+	},
+	boss_inferno = {
+		name = "PYROCLAST IGNIS",
+		sprite = "boss_inferno",
+	},
+	boss_plague = {
+		name = "MIREFIEND VORGOTH",
+		sprite = "boss_plague",
+	},
+	boss_glacial = {
+		name = "FROSTKING BOREALIS",
+		sprite = "boss_glacial",
+	},
 	boss_final = {
 		name = "OVERLORD MALAKOR",
 		sprite = "boss_final",

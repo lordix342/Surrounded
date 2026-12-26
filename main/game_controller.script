@@ -38,6 +38,14 @@ local function boss_display_name(boss_hash)
 		return heroes_data.BOSS_INFO.boss_necromancer.name
 	elseif boss_hash == hash("boss_death_knight") then
 		return heroes_data.BOSS_INFO.boss_death_knight.name
+	elseif boss_hash == hash("boss_crypt") then
+		return heroes_data.BOSS_INFO.boss_crypt.name
+	elseif boss_hash == hash("boss_inferno") then
+		return heroes_data.BOSS_INFO.boss_inferno.name
+	elseif boss_hash == hash("boss_plague") then
+		return heroes_data.BOSS_INFO.boss_plague.name
+	elseif boss_hash == hash("boss_glacial") then
+		return heroes_data.BOSS_INFO.boss_glacial.name
 	elseif boss_hash == hash("boss_final") then
 		return heroes_data.BOSS_INFO.boss_final.name
 	end

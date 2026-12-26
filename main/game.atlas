@@ -44,6 +44,18 @@ images {
   image: "/assets/enemies/boss_death_knight.png"
 }
 images {
+  image: "/assets/enemies/boss_crypt.png"
+}
+images {
+  image: "/assets/enemies/boss_inferno.png"
+}
+images {
+  image: "/assets/enemies/boss_plague.png"
+}
+images {
+  image: "/assets/enemies/boss_glacial.png"
+}
+images {
   image: "/assets/enemies/boss_necromancer.png"
 }
 images {

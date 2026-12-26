@@ -25,8 +25,8 @@ M.BY_ID = {
 			{ id = "crypt_mb2", offset = 75, boss = "boss_necromancer", hp = 230, spd = 55, dmg = 16 },
 		},
 		boss = {
-			type = "boss_death_knight",
-			name = "DEATH KNIGHT",
+			type = "boss_crypt",
+			name = "GRAVEWARD MALGRIM",
 			hp = 480,
 			spd = 56,
 			dmg = 22,
@@ -66,8 +66,8 @@ M.BY_ID = {
 			{ id = "desert_mb2", offset = 75, boss = "boss_necromancer", hp = 560, spd = 62, dmg = 26 },
 		},
 		boss = {
-			type = "boss_death_knight",
-			name = "INFERNO WARLORD",
+			type = "boss_inferno",
+			name = "PYROCLAST IGNIS",
 			hp = 980,
 			spd = 62,
 			dmg = 30,
@@ -114,8 +114,8 @@ M.BY_ID = {
 			{ id = "swamp_mb2", offset = 75, boss = "boss_hound",       hp = 640, spd = 76, dmg = 30 },
 		},
 		boss = {
-			type = "boss_death_knight",
-			name = "PLAGUE LORD",
+			type = "boss_plague",
+			name = "MIREFIEND VORGOTH",
 			hp = 1450,
 			spd = 62,
 			dmg = 35,
@@ -162,8 +162,8 @@ M.BY_ID = {
 			{ id = "frost_mb2", offset = 75, boss = "boss_hound",        hp = 780, spd = 76, dmg = 34, dual = "boss_necromancer" },
 		},
 		boss = {
-			type = "boss_death_knight",
-			name = "GLACIAL TYRANT",
+			type = "boss_glacial",
+			name = "FROSTKING BOREALIS",
 			hp = 1950,
 			spd = 64,
 			dmg = 40,
